@@ -1,0 +1,257 @@
+"""Main orchestrator: fetch, summarize, aggregate, and notify."""
+
+import asyncio
+import logging
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.aggregator.engine import AggregationEngine
+from src.config import config
+from src.db.repository import ArticleRepository, DigestRepository, SourceRepository
+from src.db.session import get_session
+from src.fetchers.factory import create_fetcher
+from src.notifiers.factory import get_configured_notifiers
+from src.sources_loader import get_enabled_sources
+from src.summarizer.llm_summarizer import LLMSummarizer
+
+logger = logging.getLogger(__name__)
+
+
+class NewsPipeline:
+    """End-to-end pipeline: Fetch → Summarize → Aggregate → Notify."""
+
+    def __init__(self):
+        self.summarizer = LLMSummarizer()
+        self.aggregator = AggregationEngine()
+        self.notifiers = get_configured_notifiers()
+
+    async def run_once(self) -> None:
+        """Execute one complete pipeline cycle."""
+        logger.info("Starting news pipeline cycle...")
+
+        async for session in get_session():
+            try:
+                await self._sync_sources(session)
+                articles = await self._fetch_all(session)
+                await self._summarize_all(session, articles)
+                await self._aggregate_and_notify(session)
+                logger.info("Pipeline cycle completed successfully")
+            except Exception as e:
+                logger.exception("Pipeline cycle failed: %s", e)
+                await session.rollback()
+                raise
+
+    async def _sync_sources(self, session: AsyncSession) -> None:
+        """Sync source configurations from YAML to database."""
+        repo = SourceRepository(session)
+        sources = get_enabled_sources()
+
+        for src in sources:
+            await repo.upsert_source(
+                name=src["name"],
+                source_type=src["type"],
+                url=src["url"],
+                categories=src.get("categories", []),
+                enabled=src.get("enabled", True),
+            )
+
+        logger.info("Synced %d sources to database", len(sources))
+
+    async def _fetch_all(self, session: AsyncSession) -> list[dict]:
+        """Fetch articles from all enabled sources."""
+        repo = SourceRepository(session)
+        article_repo = ArticleRepository(session)
+        sources = await repo.get_enabled_sources()
+
+        all_articles: list[dict] = []
+        fetch_tasks = []
+
+        for source in sources:
+            try:
+                fetcher = create_fetcher(source.source_type, source.name, source.url)
+                fetch_tasks.append(self._fetch_source(fetcher, source, article_repo))
+            except ValueError as e:
+                logger.warning("Skipping source '%s': %s", source.name, e)
+                continue
+
+        results = await asyncio.gather(*fetch_tasks, return_exceptions=True)
+        for result in results:
+            if isinstance(result, Exception):
+                logger.error("Fetch error: %s", result)
+            elif result:
+                all_articles.extend(result)
+
+        logger.info("Total new/updated articles fetched: %d", len(all_articles))
+        return all_articles
+
+    async def _fetch_source(self, fetcher, source, article_repo: ArticleRepository) -> list[dict]:
+        """Fetch from a single source and store articles in DB."""
+        try:
+            items = await fetcher.fetch()
+        except Exception as e:
+            logger.error("Failed to fetch from '%s': %s", source.name, e)
+            return []
+
+        stored_articles = []
+        for item in items:
+            try:
+                # Dedup check
+                dup = await article_repo.get_duplicate(
+                    item.title,
+                    item.url,
+                    window_hours=config.app.dedup_window_hours,
+                )
+                if dup:
+                    continue
+
+                article = await article_repo.upsert_article(
+                    source_id=source.id,
+                    title=item.title,
+                    url=item.url,
+                    content=item.content,
+                    summary=item.summary,
+                    author=item.author,
+                    published_at=item.published_at,
+                    image_url=item.image_url,
+                    extra_data=item.metadata,
+                )
+                stored_articles.append(
+                    {
+                        "id": article.id,
+                        "title": article.title,
+                        "url": article.url,
+                        "content": article.content,
+                        "summary": article.summary,
+                        "source_name": source.name,
+                        "published_at": article.published_at,
+                    }
+                )
+            except Exception as e:
+                logger.warning("Failed to store article '%s': %s", item.title, e)
+                continue
+
+        return stored_articles
+
+    async def _summarize_all(self, session: AsyncSession, articles: list[dict]) -> None:
+        """Run AI summarization on all fetched articles."""
+        if not articles:
+            logger.info("No articles to summarize")
+            return
+
+        repo = ArticleRepository(session)
+        tasks = []
+
+        for article in articles:
+            tasks.append(self._summarize_article(repo, article))
+
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        success_count = sum(1 for r in results if r is True)
+        logger.info("AI summaries generated for %d/%d articles", success_count, len(articles))
+
+    async def _summarize_article(self, repo: ArticleRepository, article: dict) -> bool:
+        """Summarize a single article using LLM."""
+        try:
+            result = await self.summarizer.summarize(
+                title=article["title"],
+                content=article.get("content"),
+                summary=article.get("summary"),
+            )
+
+            await repo.update_ai_fields(
+                article_id=article["id"],
+                ai_summary=result["ai_summary"],
+                ai_categories=result["ai_categories"],
+                relevance_score=result["relevance_score"],
+            )
+            return True
+        except Exception as e:
+            logger.warning("Failed to summarize '%s': %s", article.get("title", ""), e)
+            return False
+
+    async def _aggregate_and_notify(self, session: AsyncSession) -> None:
+        """Group articles by interests, create digests, and send notifications."""
+        if not self.notifiers:
+            logger.info("No notifiers configured, skipping notification step")
+            return
+
+        article_repo = ArticleRepository(session)
+        digest_repo = DigestRepository(session)
+
+        # Get undigested articles with AI summaries
+        articles = await article_repo.get_undigested_articles(
+            hours=config.app.dedup_window_hours,
+            top_n=config.app.top_n_articles * 5,  # Fetch more for better grouping
+        )
+
+        if not articles:
+            logger.info("No undigested articles to aggregate")
+            return
+
+        # Convert to dict format for the aggregation engine
+        article_dicts = [
+            {
+                "id": a.id,
+                "title": a.title,
+                "url": a.url,
+                "content": a.content,
+                "ai_summary": a.ai_summary,
+                "ai_categories": a.ai_categories,
+                "relevance_score": a.relevance_score,
+                "source_name": a.source.name if a.source else "Unknown",
+                "author": a.author,
+                "published_at": a.published_at,
+                "image_url": a.image_url,
+            }
+            for a in articles
+        ]
+
+        # Group by interests
+        grouped = self.aggregator.match_articles_to_interests(article_dicts)
+
+        if not grouped:
+            logger.info("No articles matched any user interests")
+            return
+
+        # Build digest data
+        digest_data_list = self.aggregator.build_digest_data(
+            grouped, top_n=config.app.top_n_articles
+        )
+
+        # Generate digest summaries and send notifications
+        all_article_ids = set()
+        for digest_data in digest_data_list:
+            # Generate AI summary for the digest
+            if self.summarizer.client:
+                digest_summary = await self.summarizer.generate_digest_summary(
+                    articles=digest_data["articles"],
+                    category=digest_data["category"],
+                )
+                digest_data["summary"] = digest_summary
+
+            # Create digest in database
+            digest = await digest_repo.create_digest(
+                title=digest_data["title"],
+                summary=digest_data["summary"],
+                category=digest_data["category"],
+                article_ids=digest_data["article_ids"],
+            )
+
+            # Send via each configured notifier
+            for notifier in self.notifiers:
+                success = await notifier.send_digest(digest_data)
+                if success:
+                    channel = type(notifier).__name__.replace("Notifier", "").lower()
+                    await digest_repo.mark_sent(digest.id, channel)
+
+            all_article_ids.update(digest_data["article_ids"])
+
+        # Mark articles as digested
+        if all_article_ids:
+            await article_repo.mark_as_digested(list(all_article_ids))
+
+        logger.info(
+            "Created %d digests with %d articles and sent via %d channels",
+            len(digest_data_list),
+            len(all_article_ids),
+            len(self.notifiers),
+        )

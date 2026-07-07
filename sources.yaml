@@ -1,0 +1,145 @@
+# Sources Configuration
+# Each source has a name, type (rss, youtube, web), url, categories/topics
+
+sources:
+  # RSS Feeds - Tech News
+  - name: TechCrunch
+    type: rss
+    url: https://techcrunch.com/feed/
+    categories: [tech, startups, ai]
+    enabled: true
+
+  - name: The Verge
+    type: rss
+    url: https://www.theverge.com/rss/index.xml
+    categories: [tech, gadgets, science]
+    enabled: true
+
+  - name: Ars Technica
+    type: rss
+    url: https://feeds.arstechnica.com/arstechnica/index
+    categories: [tech, science, policy]
+    enabled: true
+
+  - name: Hacker News
+    type: rss
+    url: https://hnrss.org/frontpage
+    categories: [tech, programming, startups]
+    enabled: true
+
+  - name: MIT Technology Review
+    type: rss
+    url: https://www.technologyreview.com/feed/
+    categories: [tech, science, ai]
+    enabled: true
+
+  - name: Wired
+    type: rss
+    url: https://www.wired.com/feed/rss
+    categories: [tech, science, culture]
+    enabled: true
+
+  # RSS Feeds - AI / ML Specific
+  - name: OpenAI Blog
+    type: rss
+    url: https://openai.com/blog/rss.xml
+    categories: [ai, research]
+    enabled: true
+
+  - name: Google AI Blog
+    type: rss
+    url: https://ai.googleblog.com/feeds/posts/default
+    categories: [ai, research]
+    enabled: true
+
+  - name: DeepMind Blog
+    type: rss
+    url: https://deepmind.google/blog/rss.xml
+    categories: [ai, research]
+    enabled: true
+
+  - name: Machine Learning Mastery
+    type: rss
+    url: https://machinelearningmastery.com/blog/feed/
+    categories: [ai, ml, tutorials]
+    enabled: true
+
+  # RSS Feeds - World News
+  - name: Reuters Tech
+    type: rss
+    url: https://www.reuters.com/technology/arc/outboundfeeds/newsletter-headline/?outputType=xml
+    categories: [tech, business]
+    enabled: true
+
+  - name: BBC News Technology
+    type: rss
+    url: https://feeds.bbci.co.uk/news/technology/rss.xml
+    categories: [tech, business]
+    enabled: true
+
+  - name: CNBC Tech
+    type: rss
+    url: https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664
+    categories: [tech, business, finance]
+    enabled: true
+
+  # YouTube Channels (via RSS)
+  - name: "YouTube - Marques Brownlee (MKBHD)"
+    type: youtube
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ
+    categories: [tech, reviews]
+    enabled: true
+
+  - name: "YouTube - Fireship"
+    type: youtube
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCsBjURrPoezykLs9EqgamOA
+    categories: [tech, programming, ai]
+    enabled: true
+
+  - name: "YouTube - Two Minute Papers"
+    type: youtube
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCbfYPyITQ-7l4upoX8nvctg
+    categories: [ai, research, science]
+    enabled: true
+
+  - name: "YouTube - Y Combinator"
+    type: youtube
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCcefcZRL2sbA7TCh2sRne2A
+    categories: [startups, tech, business]
+    enabled: true
+
+  - name: "YouTube - NetworkChuck"
+    type: youtube
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UC9x0AN7BWHpCDHSm9NiJFJQ
+    categories: [tech, networking, tutorials]
+    enabled: true
+
+  # Web Scraping Sources (custom parsers)
+  - name: Dev.to
+    type: web
+    url: https://dev.to/feed
+    categories: [programming, tech, tutorials]
+    enabled: true
+
+  - name: Daring Fireball
+    type: web
+    url: https://daringfireball.net/feeds/main
+    categories: [tech, apple, commentary]
+    enabled: true
+
+user_interests:
+  - name: "AI & Machine Learning"
+    keywords: [artificial intelligence, machine learning, deep learning, neural network, GPT, LLM, AI model, transformer, diffusion, generative AI]
+    enabled: true
+  - name: "Tech & Startups"
+    keywords: [startup, funding, IPO, venture capital, unicorn, tech giant, SaaS, cloud computing]
+    enabled: true
+  - name: "Programming & Development"
+    keywords: [python, rust, javascript, typescript, open source, developer, programming language, framework, API, docker, kubernetes, devops]
+    enabled: true
+  - name: "Science & Research"
+    keywords: [research, study, discovery, breakthrough, quantum, biotech, space, physics]
+    enabled: true
+  - name: "Cyber Security"
+    keywords: [security, breach, vulnerability, malware, ransomware, hacking, cyber attack, zero-day, encryption]
+    enabled: true
