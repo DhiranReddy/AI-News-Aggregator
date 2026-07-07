@@ -1,0 +1,159 @@
+"""Fetcher for web scraping sources using HTTP + HTML parsing."""
+
+import logging
+from datetime import datetime
+
+import httpx
+from bs4 import BeautifulSoup
+
+from src.fetchers.base import BaseFetcher, FetchedItem
+
+logger = logging.getLogger(__name__)
+
+
+class WebFetcher(BaseFetcher):
+    """Fetch content from websites by scraping with BeautifulSoup."""
+
+    async def fetch(self) -> list[FetchedItem]:
+        """Fetch the webpage, extract article links, and return normalized items."""
+        try:
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+                response = await client.get(
+                    self.source_url,
+                    headers={
+                        "User-Agent": (
+                            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) "
+                            "Chrome/120.0.0.0 Safari/537.36"
+                        )
+                    },
+                )
+                response.raise_for_status()
+        except Exception as e:
+            logger.error("Failed to fetch web source %s: %s", self.source_url, e)
+            return []
+
+        soup = BeautifulSoup(response.text, "html.parser")
+        items: list[FetchedItem] = []
+
+        # Try to find articles by common HTML patterns
+        articles = self._find_articles(soup)
+        for article in articles[:30]:  # Limit to 30 items
+            try:
+                item = self._parse_article(article)
+                if item:
+                    items.append(item)
+            except Exception as e:
+                logger.warning("Failed to parse article from %s: %s", self.source_name, e)
+                continue
+
+        logger.info("Fetched %d items from web source '%s'", len(items), self.source_name)
+        return items
+
+    def _find_articles(self, soup: BeautifulSoup) -> list:
+        """Find article elements in the page HTML."""
+        articles = []
+
+        # Try common article containers
+        selectors = [
+            "article",
+            "[class*='post']",
+            "[class*='entry']",
+            "[class*='article']",
+            "[class*='story']",
+            "li[class*='item']",
+            "div[class*='card']",
+        ]
+
+        for selector in selectors:
+            found = soup.select(selector)
+            if found:
+                articles.extend(found)
+
+        # Deduplicate by keeping order
+        seen = set()
+        unique = []
+        for a in articles:
+            h = hash(str(a)[:200])
+            if h not in seen:
+                seen.add(h)
+                unique.append(a)
+
+        return unique or [soup]  # Fallback to whole page
+
+    def _parse_article(self, article) -> FetchedItem:
+        """Extract data from an article HTML element."""
+        # Find title
+        title_el = (
+            article.find("h1")
+            or article.find("h2")
+            or article.find("h3")
+            or article.find("h4")
+            or article.find("[class*='title']")
+            or article.find("a")
+        )
+        title = title_el.get_text(strip=True) if title_el else ""
+
+        if not title:
+            raise ValueError("No title found")
+
+        # Find link
+        link_el = article.find("a", href=True)
+        if not link_el and title_el and title_el.name == "a" and title_el.get("href"):
+            link_el = title_el
+        url = ""
+        if link_el and link_el.get("href"):
+            url = link_el["href"]
+            # Handle relative URLs
+            if url.startswith("/"):
+                from urllib.parse import urlparse
+
+                parsed = urlparse(self.source_url)
+                url = f"{parsed.scheme}://{parsed.netloc}{url}"
+
+        # Find description/summary
+        desc_el = (
+            article.find("[class*='description']")
+            or article.find("[class*='summary']")
+            or article.find("[class*='excerpt']")
+            or article.find("p")
+        )
+        summary = desc_el.get_text(strip=True) if desc_el else None
+
+        # Find image
+        img_el = article.find("img", src=True)
+        image_url = img_el["src"] if img_el else None
+        if image_url and image_url.startswith("/"):
+            from urllib.parse import urlparse
+
+            parsed = urlparse(self.source_url)
+            image_url = f"{parsed.scheme}://{parsed.netloc}{image_url}"
+
+        # Find time/date
+        time_el = article.find("time")
+        published_at = None
+        if time_el and time_el.get("datetime"):
+            try:
+                published_at = datetime.fromisoformat(time_el["datetime"])
+            except Exception:
+                pass
+
+        # Find author
+        author_el = article.find("[class*='author']") or article.find("[rel='author']")
+        author = author_el.get_text(strip=True) if author_el else None
+
+        metadata = {
+            "source_name": self.source_name,
+        }
+
+        url = url or self.source_url
+
+        return FetchedItem(
+            title=title.strip(),
+            url=url.strip(),
+            summary=summary.strip() if summary else None,
+            author=author,
+            published_at=published_at,
+            image_url=image_url,
+            metadata=metadata,
+        )

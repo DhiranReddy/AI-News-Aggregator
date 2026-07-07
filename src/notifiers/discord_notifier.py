@@ -1,0 +1,80 @@
+"""Discord notifier for sending digests via webhooks."""
+
+import logging
+
+import httpx
+
+from src.config import config
+from src.notifiers.base import BaseNotifier
+
+logger = logging.getLogger(__name__)
+
+
+class DiscordNotifier(BaseNotifier):
+    """Send digest messages via Discord webhooks."""
+
+    def is_configured(self) -> bool:
+        return bool(config.discord.webhook_urls)
+
+    async def send_digest(self, digest_data: dict) -> bool:
+        """Send a digest as a Discord embed."""
+        if not self.is_configured():
+            logger.warning("Discord notifier is not configured")
+            return False
+
+        embed = self._build_embed(digest_data)
+        success = True
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            for webhook_url in config.discord.webhook_urls:
+                try:
+                    payload = {
+                        "username": "AI News Aggregator",
+                        "avatar_url": "https://cdn-icons-png.flaticon.com/512/21/21601.png",
+                        "embeds": [embed],
+                    }
+                    response = await client.post(webhook_url, json=payload)
+                    response.raise_for_status()
+                    logger.info("Digest sent to Discord webhook")
+                except Exception as e:
+                    logger.error("Failed to send Discord message: %s", e)
+                    success = False
+
+        return success
+
+    def _build_embed(self, digest_data: dict) -> dict:
+        """Build a Discord embed from digest data."""
+        category = digest_data.get("category", "News")
+        summary = digest_data.get("summary", "")
+        articles = digest_data.get("articles", [])
+
+        description = summary[:2000] if summary else ""
+
+        fields = []
+        for i, article in enumerate(articles[:5], 1):  # Max 5 articles for Discord embed limits
+            title = article.get("title", "No title")
+            url = article.get("url", "")
+            source = article.get("source_name", "Unknown")
+            ai_summary = article.get("ai_summary", "")
+
+            field_value = f"[{source}]({url})\n{ai_summary[:200]}"
+            fields.append(
+                {
+                    "name": f"{i}. {title[:100]}",
+                    "value": field_value[:1024],  # Discord field value limit
+                    "inline": False,
+                }
+            )
+
+        embed = {
+            "title": f"📰 {category}",
+            "description": description[:2048],  # Discord description limit
+            "color": 0x2563EB,  # Blue color
+            "fields": fields,
+            "footer": {
+                "text": "AI News Aggregator · Curated by AI",
+            },
+            "timestamp": digest_data.get("created_at", ""),
+        }
+
+        return embed
