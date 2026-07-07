@@ -1,0 +1,98 @@
+"""Slack notifier for sending digests via webhook."""
+
+import logging
+
+import httpx
+
+from src.config import config
+from src.notifiers.base import BaseNotifier
+
+logger = logging.getLogger(__name__)
+
+
+class SlackNotifier(BaseNotifier):
+    """Send digest messages via Slack webhooks."""
+
+    def is_configured(self) -> bool:
+        return bool(config.slack.webhook_url)
+
+    async def send_digest(self, digest_data: dict) -> bool:
+        """Send a digest as a Slack message with blocks."""
+        if not self.is_configured():
+            logger.warning("Slack notifier is not configured")
+            return False
+
+        blocks = self._build_blocks(digest_data)
+        payload = {
+            "text": f"📰 {digest_data.get('category', 'News')} Digest",
+            "blocks": blocks,
+            "unfurl_links": True,
+            "unfurl_media": True,
+        }
+
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(
+                    config.slack.webhook_url,  # type: ignore[arg-type]
+                    json=payload,
+                )
+                response.raise_for_status()
+                logger.info("Digest sent to Slack successfully")
+                return True
+        except Exception as e:
+            logger.error("Failed to send Slack message: %s", e)
+            return False
+
+    def _build_blocks(self, digest_data: dict) -> list[dict]:
+        """Build Slack Block Kit blocks from digest data."""
+        category = digest_data.get("category", "News")
+        summary = digest_data.get("summary", "")
+        articles = digest_data.get("articles", [])
+
+        blocks: list[dict] = [
+            {
+                "type": "header",
+                "text": {"type": "plain_text", "text": f"📰 {category} Digest", "emoji": True},
+            },
+        ]
+
+        if summary:
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {"type": "mrkdwn", "text": summary},
+                }
+            )
+
+        blocks.append({"type": "divider"})
+
+        for article in articles[:10]:
+            title = article.get("title", "No title")
+            url = article.get("url", "")
+            source = article.get("source_name", "Unknown")
+            ai_summary = article.get("ai_summary", "")
+
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*<{url}|{title}>*\n_{source}_\n{ai_summary[:300]}",
+                    },
+                }
+            )
+
+        blocks.append({"type": "divider"})
+        blocks.append(
+            {
+                "type": "context",
+                "elements": [
+                    {
+                        "type": "mrkdwn",
+                        "text": "🤖 *AI News Aggregator* · Curated by AI",
+                    }
+                ],
+            }
+        )
+
+        return blocks

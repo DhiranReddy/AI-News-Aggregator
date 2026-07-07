@@ -1,0 +1,147 @@
+"""AI-powered summarization and categorization using OpenAI."""
+
+import json
+import logging
+from typing import Optional
+
+from openai import AsyncOpenAI
+
+from src.config import config
+
+logger = logging.getLogger(__name__)
+
+
+class LLMSummarizer:
+    """Summarize and categorize articles using an LLM."""
+
+    def __init__(self):
+        self.client = AsyncOpenAI(api_key=config.llm.api_key) if config.llm.api_key else None
+        self.model = config.llm.model
+
+    async def summarize(
+        self,
+        title: str,
+        content: Optional[str],
+        summary: Optional[str] = None,
+    ) -> dict:
+        """
+        Generate AI summary, categories, and relevance score for an article.
+
+        Returns:
+            dict with keys: ai_summary, ai_categories, relevance_score
+        """
+        if not self.client:
+            logger.warning("No LLM API key configured; skipping AI summarization")
+            return {
+                "ai_summary": summary or content or title,
+                "ai_categories": [],
+                "relevance_score": 0.5,
+            }
+
+        # Build the text to analyze
+        text_to_analyze = f"Title: {title}\n"
+        if summary:
+            text_to_analyze += f"Summary: {summary}\n"
+        if content:
+            # Truncate content to avoid token limits
+            text_to_analyze += f"Content: {content[:3000]}\n"
+
+        categories_list = (
+            "[ai, tech, science, business, startups, programming, "
+            "security, research, tutorials, reviews, policy, culture, "
+            "finance, gadgets, apple, cloud, devops, data_science, "
+            "blockchain, space, health]"
+        )
+        prompt = (
+            "Analyze the following news article and provide:\n"
+            "1. A concise 2-3 sentence summary\n"
+            f"2. Relevant categories from this list: {categories_list}\n"
+            "3. A relevance score from 0.0 to 1.0 "
+            "(how important/newsworthy is this?)\n\n"
+            f"Article:\n{text_to_analyze}\n\n"
+            "Respond ONLY with a JSON object in this exact format:\n"
+            '{"summary": "your summary here", '
+            '"categories": ["category1", "category2"], '
+            '"relevance_score": 0.0}'
+        )
+
+        try:
+            response = await self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are a news analysis AI. "
+                            "Analyze articles and return structured JSON."
+                        ),
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.3,
+                max_tokens=500,
+                response_format={"type": "json_object"},
+            )
+
+            result_text = response.choices[0].message.content
+            if not result_text:
+                raise ValueError("Empty response from LLM")
+
+            result = json.loads(result_text)
+            return {
+                "ai_summary": result.get("summary", summary or title),
+                "ai_categories": result.get("categories", []),
+                "relevance_score": float(result.get("relevance_score", 0.5)),
+            }
+
+        except Exception as e:
+            logger.error("LLM summarization failed for '%s': %s", title, e)
+            return {
+                "ai_summary": summary or content or title,
+                "ai_categories": [],
+                "relevance_score": 0.5,
+            }
+
+    async def generate_digest_summary(self, articles: list[dict], category: str) -> str:
+        """
+        Generate an overall summary for a digest of articles in a category.
+
+        Args:
+            articles: List of dicts with 'title', 'summary', 'source_name' keys
+            category: The interest category name
+        Returns:
+            A paragraph summarizing the key themes
+        """
+        if not self.client:
+            return f"Top {len(articles)} articles in {category}."
+
+        articles_text = "\n".join(
+            f"- {a['title']} (Source: {a.get('source_name', 'Unknown')})" for a in articles[:10]
+        )
+
+        prompt = (
+            f"Summarize the key themes and trends from these news "
+            f'articles in the category "{category}":\n\n'
+            f"{articles_text}\n\n"
+            f"Provide a brief 2-3 sentence overview of what's "
+            f"happening in this area right now."
+        )
+
+        try:
+            response = await self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You summarize news trends concisely.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.3,
+                max_tokens=300,
+            )
+            return response.choices[0].message.content or ""
+
+        except Exception as e:
+            logger.error("Digest summary generation failed: %s", e)
+            return f"Top {len(articles)} articles in {category}."
