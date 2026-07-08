@@ -34,19 +34,6 @@ async def init_db() -> None:
         ],
     )
 
-    # Create indexes defined in the document models
-    for model in [Source, Article, Digest, DigestArticle]:
-        await model.get_settings().create_indexes()
-
-    # Additional compound indexes for common queries
-    await Article.get_motor_collection().create_index(
-        [("is_digested", 1), ("ai_summary", 1), ("relevance_score", -1)],
-        name="undigested_articles_idx",
-    )
-    await Article.get_motor_collection().create_index(
-        [("ai_categories", 1), ("relevance_score", -1)],
-        name="category_relevance_idx",
-    )
 
 
 async def close_db() -> None:

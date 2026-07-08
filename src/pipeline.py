@@ -10,6 +10,7 @@ from src.fetchers.factory import create_fetcher
 from src.notifiers.factory import get_configured_notifiers
 from src.sources_loader import get_enabled_sources
 from src.summarizer.llm_summarizer import LLMSummarizer
+from src.summarizer.hf_summarizer import HFSummarizer
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +19,13 @@ class NewsPipeline:
     """End-to-end pipeline: Fetch → Summarize → Aggregate → Notify."""
 
     def __init__(self):
-        self.summarizer = LLMSummarizer()
+        backend = config.llm.backend.lower()
+        if backend == "huggingface":
+            logger.info("Using HuggingFace summarizer (model: %s)", config.llm.hf_model)
+            self.summarizer = HFSummarizer()
+        else:
+            logger.info("Using OpenAI summarizer (model: %s)", config.llm.model)
+            self.summarizer = LLMSummarizer()
         self.aggregator = AggregationEngine()
         self.notifiers = get_configured_notifiers()
 

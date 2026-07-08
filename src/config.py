@@ -26,6 +26,10 @@ class DatabaseConfig:
 class LLMConfig:
     api_key: Optional[str] = field(default_factory=lambda: os.getenv("OPENAI_API_KEY"))
     model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-4o-mini"))
+    backend: str = field(default_factory=lambda: os.getenv("LLM_BACKEND", "openai"))
+    hf_token: Optional[str] = field(default_factory=lambda: os.getenv("HF_TOKEN"))
+    hf_model: str = field(default_factory=lambda: os.getenv("HF_MODEL", "mistralai/Mistral-7B-Instruct-v0.3"))
+    hf_api_url: Optional[str] = field(default_factory=lambda: os.getenv("HF_API_URL"))
 
 
 @dataclass

@@ -1,0 +1,159 @@
+"""AI-powered summarization and categorization using HuggingFace models."""
+
+import json
+import logging
+from typing import Optional
+
+from huggingface_hub import InferenceClient
+
+from src.config import config
+
+logger = logging.getLogger(__name__)
+
+
+class HFSummarizer:
+    """Summarize and categorize articles using a HuggingFace model via Inference API."""
+
+    def __init__(self):
+        token = config.llm.hf_token
+        self.model = config.llm.hf_model
+        self.api_url = config.llm.hf_api_url
+
+        if token or self.api_url:
+            self.client = InferenceClient(
+                model=self.model,
+                token=token,
+            )
+        else:
+            self.client = None
+
+    async def summarize(
+        self,
+        title: str,
+        content: Optional[str],
+        summary: Optional[str] = None,
+    ) -> dict:
+        """
+        Generate AI summary, categories, and relevance score for an article.
+
+        Returns:
+            dict with keys: ai_summary, ai_categories, relevance_score
+        """
+        if not self.client:
+            logger.warning("No HuggingFace token configured; skipping AI summarization")
+            return {
+                "ai_summary": summary or content or title,
+                "ai_categories": [],
+                "relevance_score": 0.5,
+            }
+
+        # Build the text to analyze
+        text_to_analyze = f"Title: {title}\n"
+        if summary:
+            text_to_analyze += f"Summary: {summary}\n"
+        if content:
+            text_to_analyze += f"Content: {content[:2000]}\n"
+
+        categories_list = (
+            "[ai, tech, science, business, startups, programming, "
+            "security, research, tutorials, reviews, policy, culture, "
+            "finance, gadgets, apple, cloud, devops, data_science, "
+            "blockchain, space, health]"
+        )
+        prompt = (
+            "<s>[INST] Analyze the following news article and provide:\n"
+            "1. A concise 2-3 sentence summary\n"
+            f"2. Relevant categories from this list: {categories_list}\n"
+            "3. A relevance score from 0.0 to 1.0 "
+            "(how important/newsworthy is this?)\n\n"
+            f"Article:\n{text_to_analyze}\n\n"
+            "Respond ONLY with a JSON object in this exact format:\n"
+            '{"summary": "your summary here", '
+            '"categories": ["category1", "category2"], '
+            '"relevance_score": 0.0}[/INST]'
+        )
+
+        try:
+            # Use the async-compatible chat completion via text generation
+            response = self.client.chat_completion(
+                messages=[
+                    {
+                        "role": "user",
+                        "content": prompt,
+                    },
+                ],
+                model=self.model,
+                max_tokens=500,
+                temperature=0.3,
+            )
+
+            result_text = response.choices[0].message.content
+            if not result_text:
+                raise ValueError("Empty response from HuggingFace model")
+
+            # Try to extract JSON from the response (may have extra text)
+            result_text = result_text.strip()
+            # Find JSON boundaries if wrapped in markdown or extra text
+            if "{" in result_text:
+                json_start = result_text.index("{")
+                json_end = result_text.rindex("}") + 1
+                result_text = result_text[json_start:json_end]
+
+            result = json.loads(result_text)
+            return {
+                "ai_summary": result.get("summary", summary or title),
+                "ai_categories": result.get("categories", []),
+                "relevance_score": float(result.get("relevance_score", 0.5)),
+            }
+
+        except Exception as e:
+            logger.error("HF summarization failed for '%s': %s", title, e)
+            return {
+                "ai_summary": summary or content or title,
+                "ai_categories": [],
+                "relevance_score": 0.5,
+            }
+
+    async def generate_digest_summary(self, articles: list[dict], category: str) -> str:
+        """
+        Generate an overall summary for a digest of articles in a category.
+
+        Args:
+            articles: List of dicts with 'title', 'summary', 'source_name' keys
+            category: The interest category name
+        Returns:
+            A paragraph summarizing the key themes
+        """
+        if not self.client:
+            return f"Top {len(articles)} articles in {category}."
+
+        articles_text = "\n".join(
+            f"- {a['title']} (Source: {a.get('source_name', 'Unknown')})" for a in articles[:10]
+        )
+
+        prompt = (
+            "<s>[INST] "
+            f"Summarize the key themes and trends from these news "
+            f'articles in the category "{category}":\n\n'
+            f"{articles_text}\n\n"
+            f"Provide a brief 2-3 sentence overview of what's "
+            f"happening in this area right now.[/INST]"
+        )
+
+        try:
+            response = self.client.chat_completion(
+                messages=[
+                    {
+                        "role": "user",
+                        "content": prompt,
+                    },
+                ],
+                model=self.model,
+                max_tokens=300,
+                temperature=0.3,
+            )
+            return response.choices[0].message.content or ""
+
+        except Exception as e:
+            logger.error("HF digest summary generation failed: %s", e)
+            return f"Top {len(articles)} articles in {category}."
