@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from beanie import Document, Indexed, Link, before_event, Insert, Replace
+from beanie import Document, Link, before_event, Insert, Replace
 from pydantic import Field
 
 
@@ -16,7 +16,7 @@ class Source(Document):
 
     name: str = Field(max_length=255)
     source_type: str = Field(alias="type", max_length=50)  # rss, youtube, web
-    url: str = Indexed(unique=True)
+    url: str = Field(unique=True)
     categories: list[str] = []
     enabled: bool = True
     created_at: datetime = Field(default_factory=utcnow)
@@ -25,6 +25,7 @@ class Source(Document):
     class Settings:
         name = "sources"
         use_state_management = True
+        indexes = ["url"]  # unique index on url
 
     @before_event(Insert)
     def set_created_at(self):
@@ -44,7 +45,7 @@ class Article(Document):
 
     source: Link[Source]
     title: str = Field(max_length=500)
-    url: str = Indexed(unique=True)
+    url: str = Field(unique=True)
     content: Optional[str] = None
     summary: Optional[str] = None
     author: Optional[str] = None

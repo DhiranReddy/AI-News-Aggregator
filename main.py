@@ -113,6 +113,7 @@ async def main() -> None:
 
     if args.once:
         logger.info("Running pipeline once...")
+        await mongo_init_db()
         scheduler = NewsScheduler()
         await scheduler.run_once_now()
         logger.info("Pipeline run completed.")
@@ -120,6 +121,7 @@ async def main() -> None:
 
     # Default: start the scheduler
     logger.info("Starting AI News Aggregator scheduler...")
+    await mongo_init_db()
     scheduler = NewsScheduler()
     scheduler.start()
 

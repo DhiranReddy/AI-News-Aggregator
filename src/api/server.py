@@ -248,7 +248,7 @@ async def delete_source(source_id: str):
         raise HTTPException(status_code=404, detail="Source not found")
 
     # Delete associated articles
-    await Article.find(Article.source.id == source_id).delete()
+    await Article.find({"source.$id": source_id}).delete()
     # Delete the source
     await source.delete()
 
@@ -270,11 +270,12 @@ async def list_articles(
         repo = ArticleRepository()
         articles = await repo.get_articles_by_category(category, limit=limit)
     else:
-        query = Article.find().sort(Article.published_at, -1).limit(limit)
+        filter_dict: dict = {}
         if source_id:
-            query = query.find(Article.source.id == source_id)
+            filter_dict["source.$id"] = source_id
         if digested is not None:
-            query = query.find(Article.is_digested == digested)
+            filter_dict["is_digested"] = digested
+        query = Article.find(filter_dict).sort(-Article.published_at).limit(limit)
         articles = await query.to_list()
 
     result = []
@@ -337,7 +338,7 @@ async def list_digests(limit: int = Query(10, ge=1, le=50)):
         # Fetch associated digest articles
         from src.db.models import DigestArticle
 
-        das = await DigestArticle.find(DigestArticle.digest.id == digest.id).to_list()
+        das = await DigestArticle.find({"digest.$id": digest.id}).to_list()
         articles = []
         for da in das:
             if da.article:
@@ -375,7 +376,7 @@ async def get_digest(digest_id: str):
     if not digest:
         raise HTTPException(status_code=404, detail="Digest not found")
 
-    das = await DigestArticle.find(DigestArticle.digest.id == digest_id).to_list()
+    das = await DigestArticle.find({"digest.$id": digest_id}).to_list()
     articles = []
     for da in das:
         if da.article:

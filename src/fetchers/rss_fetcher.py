@@ -54,7 +54,7 @@ class RSSFetcher(BaseFetcher):
             content = entry.description
 
         # Extract summary
-        summary = entry.get("summary", "")
+        summary = entry.get("summary")
         if summary and summary == content:
             summary = None
 
@@ -109,8 +109,8 @@ class RSSFetcher(BaseFetcher):
         }
 
         return FetchedItem(
-            title=title.strip(),
-            url=link.strip(),
+            title=title.strip() if title else "",
+            url=link.strip() if link else "",
             content=content.strip() if content else None,
             summary=summary.strip() if summary else None,
             author=author,

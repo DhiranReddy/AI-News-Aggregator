@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from datetime import datetime, timedelta, timezone
 
 from src.aggregator.engine import AggregationEngine
 from src.config import config
@@ -94,9 +95,17 @@ class NewsPipeline:
             logger.error("Failed to fetch from '%s': %s", source.name, e)
             return []
 
+        # Only keep articles published within the fetch interval window
+        interval_hours = config.app.fetch_interval_minutes / 60.0
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=interval_hours)
+
         stored_articles = []
         for item in items:
             try:
+                # Skip articles older than the fetch interval
+                if item.published_at and item.published_at < cutoff:
+                    continue
+
                 # Dedup check
                 dup = await article_repo.get_duplicate(
                     item.title,
@@ -179,9 +188,10 @@ class NewsPipeline:
         article_repo = ArticleRepository()
         digest_repo = DigestRepository()
 
-        # Get undigested articles with AI summaries
+        # Get undigested articles with AI summaries (from the fetch interval window)
+        interval_hours = config.app.fetch_interval_minutes / 60.0
         articles = await article_repo.get_undigested_articles(
-            hours=config.app.dedup_window_hours,
+            hours=int(interval_hours) + 1,  # Add 1h buffer
             top_n=config.app.top_n_articles * 5,  # Fetch more for better grouping
         )
 
@@ -190,22 +200,31 @@ class NewsPipeline:
             return
 
         # Convert to dict format for the aggregation engine
-        article_dicts = [
-            {
-                "id": str(a.id),
-                "title": a.title,
-                "url": a.url,
-                "content": a.content,
-                "ai_summary": a.ai_summary,
-                "ai_categories": a.ai_categories,
-                "relevance_score": a.relevance_score,
-                "source_name": a.source.name if a.source else "Unknown",
-                "author": a.author,
-                "published_at": a.published_at,
-                "image_url": a.image_url,
-            }
-            for a in articles
-        ]
+        article_dicts = []
+        for a in articles:
+            # Fetch the source link to get the name
+            source_name = "Unknown"
+            if a.source:
+                try:
+                    source = await a.source.fetch()
+                    source_name = source.name if source else "Unknown"
+                except Exception:
+                    source_name = "Unknown"
+            article_dicts.append(
+                {
+                    "id": str(a.id),
+                    "title": a.title,
+                    "url": a.url,
+                    "content": a.content,
+                    "ai_summary": a.ai_summary,
+                    "ai_categories": a.ai_categories,
+                    "relevance_score": a.relevance_score,
+                    "source_name": source_name,
+                    "author": a.author,
+                    "published_at": a.published_at,
+                    "image_url": a.image_url,
+                }
+            )
 
         # Group by interests
         grouped = self.aggregator.match_articles_to_interests(article_dicts)

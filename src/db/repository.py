@@ -23,7 +23,7 @@ class SourceRepository:
         enabled: bool = True,
     ) -> Source:
         """Create or update a source by URL."""
-        source = await Source.find_one(Source.url == url)
+        source = await Source.find_one({"url": url})
         if source:
             source.name = name
             source.source_type = source_type
@@ -43,7 +43,7 @@ class SourceRepository:
 
     async def get_enabled_sources(self) -> list[Source]:
         """Get all enabled sources."""
-        return await Source.find(Source.enabled == True).to_list()  # noqa: E712
+        return await Source.find({"enabled": True}).to_list()
 
     async def get_source_by_id(self, source_id: str) -> Optional[Source]:
         """Get a source by ID."""
@@ -51,11 +51,11 @@ class SourceRepository:
 
     async def get_source_by_url(self, url: str) -> Optional[Source]:
         """Get a source by URL."""
-        return await Source.find_one(Source.url == url)
+        return await Source.find_one({"url": url})
 
     async def list_sources(self) -> list[Source]:
         """List all sources."""
-        return await Source.find().sort(Source.name).to_list()
+        return await Source.find().sort("name").to_list()
 
 
 class ArticleRepository:
@@ -77,7 +77,7 @@ class ArticleRepository:
         extra_data: Optional[dict] = None,
     ) -> Article:
         """Create or update an article by URL."""
-        article = await Article.find_one(Article.url == url)
+        article = await Article.find_one({"url": url})
         if article:
             if content:
                 article.content = content
@@ -113,22 +113,27 @@ class ArticleRepository:
         self, hours: Optional[int] = None, top_n: int = 10
     ) -> list[Article]:
         """Get articles that haven't been digested yet, ordered by relevance."""
-        query = Article.find(
-            Article.is_digested == False,  # noqa: E712
-            Article.ai_summary != None,  # noqa: E711
-        )
+        filter_dict: dict = {
+            "is_digested": False,
+            "ai_summary": {"$ne": None},
+        }
 
         if hours:
             cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
-            query = query.find(Article.fetched_at >= cutoff)
+            filter_dict["fetched_at"] = {"$gte": cutoff}
 
-        return await query.sort(Article.relevance_score, DESCENDING).limit(top_n).to_list()
+        return (
+            await Article.find(filter_dict)
+            .sort(-Article.relevance_score)
+            .limit(top_n)
+            .to_list()
+        )
 
     async def get_articles_by_category(self, category: str, limit: int = 10) -> list[Article]:
         """Get articles matching a specific AI category."""
         return (
-            await Article.find(Article.ai_categories.contains(category))
-            .sort(Article.relevance_score, DESCENDING)
+            await Article.find({"ai_categories": category})
+            .sort(-Article.relevance_score)
             .limit(limit)
             .to_list()
         )
@@ -147,8 +152,10 @@ class ArticleRepository:
         """Check if an article with similar title or URL exists within window."""
         cutoff = datetime.now(timezone.utc) - timedelta(hours=window_hours)
         return await Article.find_one(
-            (Article.title == title) | (Article.url == url),
-            Article.fetched_at >= cutoff,
+            {
+                "$or": [{"title": title}, {"url": url}],
+                "fetched_at": {"$gte": cutoff},
+            }
         )
 
     async def update_ai_fields(
@@ -215,7 +222,7 @@ class DigestRepository:
         """Get the most recent digests."""
         return (
             await Digest.find()
-            .sort(Digest.created_at, DESCENDING)
+            .sort(-Digest.created_at)
             .limit(limit)
             .to_list()
         )
