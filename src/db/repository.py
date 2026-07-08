@@ -1,11 +1,9 @@
-"""Database CRUD operations for sources, articles, and digests."""
+"""Database CRUD operations for sources, articles, and digests using Beanie ODM."""
 
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import and_, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from pymongo import DESCENDING
 
 from src.db.models import Article, Digest, DigestArticle, Source
 
@@ -13,8 +11,8 @@ from src.db.models import Article, Digest, DigestArticle, Source
 class SourceRepository:
     """Repository for Source CRUD operations."""
 
-    def __init__(self, session: AsyncSession):
-        self.session = session
+    def __init__(self, session=None):
+        self.session = session  # Kept for API compatibility; Beanie doesn't use sessions
 
     async def upsert_source(
         self,
@@ -25,15 +23,13 @@ class SourceRepository:
         enabled: bool = True,
     ) -> Source:
         """Create or update a source by URL."""
-        stmt = select(Source).where(Source.url == url)
-        result = await self.session.execute(stmt)
-        source = result.scalar_one_or_none()
-
+        source = await Source.find_one(Source.url == url)
         if source:
             source.name = name
             source.source_type = source_type
             source.categories = categories
             source.enabled = enabled
+            await source.save()
         else:
             source = Source(
                 name=name,
@@ -42,41 +38,31 @@ class SourceRepository:
                 categories=categories,
                 enabled=enabled,
             )
-            self.session.add(source)
-
-        await self.session.flush()
+            await source.insert()
         return source
 
     async def get_enabled_sources(self) -> list[Source]:
         """Get all enabled sources."""
-        stmt = select(Source).where(Source.enabled == True)  # noqa: E712
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return await Source.find(Source.enabled == True).to_list()  # noqa: E712
 
     async def get_source_by_id(self, source_id: str) -> Optional[Source]:
         """Get a source by ID."""
-        stmt = select(Source).where(Source.id == source_id)
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await Source.get(source_id)
 
     async def get_source_by_url(self, url: str) -> Optional[Source]:
         """Get a source by URL."""
-        stmt = select(Source).where(Source.url == url)
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+        return await Source.find_one(Source.url == url)
 
     async def list_sources(self) -> list[Source]:
         """List all sources."""
-        stmt = select(Source).order_by(Source.name)
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
+        return await Source.find().sort(Source.name).to_list()
 
 
 class ArticleRepository:
     """Repository for Article CRUD operations."""
 
-    def __init__(self, session: AsyncSession):
-        self.session = session
+    def __init__(self, session=None):
+        self.session = session  # Kept for API compatibility; Beanie doesn't use sessions
 
     async def upsert_article(
         self,
@@ -91,12 +77,8 @@ class ArticleRepository:
         extra_data: Optional[dict] = None,
     ) -> Article:
         """Create or update an article by URL."""
-        stmt = select(Article).where(Article.url == url)
-        result = await self.session.execute(stmt)
-        article = result.scalar_one_or_none()
-
+        article = await Article.find_one(Article.url == url)
         if article:
-            # Update fields if article already exists
             if content:
                 article.content = content
             if summary:
@@ -107,9 +89,14 @@ class ArticleRepository:
                 article.image_url = image_url
             if extra_data:
                 article.extra_data = {**(article.extra_data or {}), **extra_data}
+            await article.save()
         else:
+            # Fetch the source document to create a Link
+            source = await Source.get(source_id)
+            if not source:
+                raise ValueError(f"Source with id {source_id} not found")
             article = Article(
-                source_id=source_id,
+                source=source,
                 title=title,
                 url=url,
                 content=content,
@@ -119,63 +106,50 @@ class ArticleRepository:
                 image_url=image_url,
                 extra_data=extra_data or {},
             )
-            self.session.add(article)
-
-        await self.session.flush()
+            await article.insert()
         return article
 
     async def get_undigested_articles(
         self, hours: Optional[int] = None, top_n: int = 10
     ) -> list[Article]:
         """Get articles that haven't been digested yet, ordered by relevance."""
-        query = select(Article).where(
-            and_(
-                Article.is_digested == False,  # noqa: E712
-                Article.ai_summary.isnot(None),
-            )
+        query = Article.find(
+            Article.is_digested == False,  # noqa: E712
+            Article.ai_summary != None,  # noqa: E711
         )
 
         if hours:
             cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
-            query = query.where(Article.fetched_at >= cutoff)
+            query = query.find(Article.fetched_at >= cutoff)
 
-        query = query.order_by(Article.relevance_score.desc()).limit(top_n)
-        result = await self.session.execute(query)
-        return list(result.scalars().all())
+        return await query.sort(Article.relevance_score, DESCENDING).limit(top_n).to_list()
 
     async def get_articles_by_category(self, category: str, limit: int = 10) -> list[Article]:
         """Get articles matching a specific AI category."""
-        stmt = (
-            select(Article)
-            .where(Article.ai_categories.any(category))
-            .order_by(Article.relevance_score.desc())
+        return (
+            await Article.find(Article.ai_categories.contains(category))
+            .sort(Article.relevance_score, DESCENDING)
             .limit(limit)
+            .to_list()
         )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
 
     async def mark_as_digested(self, article_ids: list[str]) -> None:
         """Mark articles as digested."""
-        stmt = select(Article).where(Article.id.in_(article_ids))
-        result = await self.session.execute(stmt)
-        articles = result.scalars().all()
-        for article in articles:
-            article.is_digested = True
-        await self.session.flush()
+        for article_id in article_ids:
+            article = await Article.get(article_id)
+            if article:
+                article.is_digested = True
+                await article.save()
 
     async def get_duplicate(
         self, title: str, url: str, window_hours: int = 48
     ) -> Optional[Article]:
         """Check if an article with similar title or URL exists within window."""
         cutoff = datetime.now(timezone.utc) - timedelta(hours=window_hours)
-        stmt = select(Article).where(
-            and_(
-                (Article.title == title) | (Article.url == url),
-                Article.fetched_at >= cutoff,
-            )
+        return await Article.find_one(
+            (Article.title == title) | (Article.url == url),
+            Article.fetched_at >= cutoff,
         )
-        result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
 
     async def update_ai_fields(
         self,
@@ -185,7 +159,7 @@ class ArticleRepository:
         relevance_score: Optional[float] = None,
     ) -> None:
         """Update AI-generated fields on an article."""
-        article = await self.session.get(Article, article_id)
+        article = await Article.get(article_id)
         if not article:
             return
         if ai_summary is not None:
@@ -194,14 +168,14 @@ class ArticleRepository:
             article.ai_categories = ai_categories
         if relevance_score is not None:
             article.relevance_score = relevance_score
-        await self.session.flush()
+        await article.save()
 
 
 class DigestRepository:
     """Repository for Digest CRUD operations."""
 
-    def __init__(self, session: AsyncSession):
-        self.session = session
+    def __init__(self, session=None):
+        self.session = session  # Kept for API compatibility; Beanie doesn't use sessions
 
     async def create_digest(
         self,
@@ -217,33 +191,31 @@ class DigestRepository:
             category=category,
             article_count=len(article_ids) if article_ids else 0,
         )
-        self.session.add(digest)
-        await self.session.flush()
+        await digest.insert()
 
         if article_ids:
             for i, article_id in enumerate(article_ids):
-                da = DigestArticle(digest_id=digest.id, article_id=article_id, position=i)
-                self.session.add(da)
-            await self.session.flush()
+                article = await Article.get(article_id)
+                if article:
+                    da = DigestArticle(digest=digest, article=article, position=i)
+                    await da.insert()
 
         return digest
 
     async def mark_sent(self, digest_id: str, channel: str) -> None:
         """Mark a digest as sent via a specific channel."""
-        digest = await self.session.get(Digest, digest_id)
+        digest = await Digest.get(digest_id)
         if digest:
             if channel not in (digest.sent_via or []):
                 digest.sent_via = (digest.sent_via or []) + [channel]
             digest.sent_at = datetime.now(timezone.utc)
-            await self.session.flush()
+            await digest.save()
 
     async def get_recent_digests(self, limit: int = 10) -> list[Digest]:
         """Get the most recent digests."""
-        stmt = (
-            select(Digest)
-            .order_by(Digest.created_at.desc())
+        return (
+            await Digest.find()
+            .sort(Digest.created_at, DESCENDING)
             .limit(limit)
-            .options(selectinload(Digest.articles).selectinload(DigestArticle.article))
+            .to_list()
         )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())

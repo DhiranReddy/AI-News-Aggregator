@@ -1,37 +1,57 @@
-"""Database session management with async SQLAlchemy."""
+"""Database session management with Beanie ODM (MongoDB)."""
 
 from collections.abc import AsyncGenerator
 
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from beanie import init_beanie
+from motor.motor_asyncio import AsyncIOMotorClient
 
 from src.config import config
-from src.db.models import Base
+from src.db.models import Article, Digest, DigestArticle, Source
 
-engine = create_async_engine(config.db.url, echo=False, pool_size=5, max_overflow=10)
-async_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+client: AsyncIOMotorClient | None = None
 
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
-    """Yield an async database session."""
-    async with async_session_factory() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
+async def get_session() -> AsyncGenerator[None, None]:
+    """Yield a dummy session for compatibility with existing code patterns.
+    Beanie uses document-level operations, so no session object is needed.
+    """
+    yield None
 
 
 async def init_db() -> None:
-    """Create all tables if they don't exist."""
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    """Initialize Beanie with the MongoDB connection and create indexes."""
+    global client
+    client = AsyncIOMotorClient(config.db.url)
+    database = client[config.db.db_name]
+
+    await init_beanie(
+        database=database,
+        document_models=[
+            Source,
+            Article,
+            Digest,
+            DigestArticle,
+        ],
+    )
+
+    # Create indexes defined in the document models
+    for model in [Source, Article, Digest, DigestArticle]:
+        await model.get_settings().create_indexes()
+
+    # Additional compound indexes for common queries
+    await Article.get_motor_collection().create_index(
+        [("is_digested", 1), ("ai_summary", 1), ("relevance_score", -1)],
+        name="undigested_articles_idx",
+    )
+    await Article.get_motor_collection().create_index(
+        [("ai_categories", 1), ("relevance_score", -1)],
+        name="category_relevance_idx",
+    )
 
 
 async def close_db() -> None:
-    """Dispose of the database engine."""
-    await engine.dispose()
+    """Close the MongoDB connection."""
+    global client
+    if client:
+        client.close()
+        client = None

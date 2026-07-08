@@ -13,10 +13,8 @@ import asyncio
 import logging
 import sys
 
-import uvicorn
-
 from src.config import config
-from src.db.session import close_db, init_db
+from src.db.session import close_db, init_db as mongo_init_db
 from src.scheduler import NewsScheduler
 
 # Configure logging
@@ -52,20 +50,23 @@ def _print_sources() -> None:
         print()
 
 
-def _run_api_server() -> None:
+async def _run_api_server() -> None:
     """Start the FastAPI REST API server."""
+    from uvicorn import Config, Server
 
     api_host = config.app.api_host
     api_port = config.app.api_port
 
     logger.info("Starting API server at %s:%s...", api_host, api_port)
-    uvicorn.run(
+    config_obj = Config(
         "src.api.server:app",
         host=api_host,
         port=api_port,
         reload=False,
         log_level=config.app.log_level.lower(),
     )
+    server = Server(config_obj)
+    await server.serve()
 
 
 async def main() -> None:
@@ -102,13 +103,12 @@ async def main() -> None:
 
     if args.init_db:
         logger.info("Initializing database...")
-        await init_db()
+        await mongo_init_db()
         logger.info("Database initialized successfully!")
         return
 
     if args.api:
-        await close_db()
-        _run_api_server()
+        await _run_api_server()
         return
 
     if args.once:
@@ -131,6 +131,7 @@ async def main() -> None:
         scheduler.stop()
     finally:
         await close_db()
+        logger.info("Database connection closed.")
 
 
 if __name__ == "__main__":

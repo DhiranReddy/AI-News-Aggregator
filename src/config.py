@@ -14,8 +14,11 @@ class DatabaseConfig:
     url: str = field(
         default_factory=lambda: os.getenv(
             "DATABASE_URL",
-            "postgresql+asyncpg://postgres:postgres@localhost:5432/ai_news_aggregator",
+            "mongodb://localhost:27017/ai_news_aggregator",
         )
+    )
+    db_name: str = field(
+        default_factory=lambda: os.getenv("MONGO_DB_NAME", "ai_news_aggregator")
     )
 
 

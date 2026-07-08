@@ -8,7 +8,6 @@ from typing import Optional
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.repository import ArticleRepository, DigestRepository, SourceRepository
 from src.db.session import get_session, init_db
@@ -109,9 +108,10 @@ _pipeline_last_message: Optional[str] = None
 # --- Dependencies ---
 
 
-async def get_db() -> AsyncSession:
-    async for session in get_session():
-        yield session
+async def get_db():
+    """Yield a dummy session for compatibility with repository pattern."""
+    async for _ in get_session():
+        yield None
 
 
 # --- App ---
@@ -149,10 +149,10 @@ app.add_middleware(
 
 
 @app.get("/api/v1/health", response_model=HealthResponse, tags=["System"])
-async def health_check(db: AsyncSession = Depends(get_db)):
+async def health_check():
     """Health check endpoint."""
     try:
-        repo = SourceRepository(db)
+        repo = SourceRepository()
         sources = await repo.list_sources()
         db_ok = "connected"
     except Exception:
@@ -185,9 +185,9 @@ async def list_interests():
 
 
 @app.get("/api/v1/sources", response_model=list[SourceResponse], tags=["Sources"])
-async def list_sources(enabled: Optional[bool] = None, db: AsyncSession = Depends(get_db)):
+async def list_sources(enabled: Optional[bool] = None):
     """List all sources, optionally filtered by enabled status."""
-    repo = SourceRepository(db)
+    repo = SourceRepository()
     if enabled is not None:
         all_sources = await repo.list_sources()
         return [s for s in all_sources if s.enabled == enabled]
@@ -195,9 +195,9 @@ async def list_sources(enabled: Optional[bool] = None, db: AsyncSession = Depend
 
 
 @app.get("/api/v1/sources/{source_id}", response_model=SourceResponse, tags=["Sources"])
-async def get_source(source_id: str, db: AsyncSession = Depends(get_db)):
+async def get_source(source_id: str):
     """Get a source by ID."""
-    repo = SourceRepository(db)
+    repo = SourceRepository()
     source = await repo.get_source_by_id(source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
@@ -205,9 +205,9 @@ async def get_source(source_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @app.post("/api/v1/sources", response_model=SourceResponse, status_code=201, tags=["Sources"])
-async def create_source(source: SourceCreate, db: AsyncSession = Depends(get_db)):
+async def create_source(source: SourceCreate):
     """Create a new source."""
-    repo = SourceRepository(db)
+    repo = SourceRepository()
     existing = await repo.get_source_by_url(source.url)
     if existing:
         raise HTTPException(status_code=409, detail="Source with this URL already exists")
@@ -218,14 +218,13 @@ async def create_source(source: SourceCreate, db: AsyncSession = Depends(get_db)
         categories=source.categories,
         enabled=source.enabled,
     )
-    await db.commit()
     return result
 
 
 @app.put("/api/v1/sources/{source_id}", response_model=SourceResponse, tags=["Sources"])
-async def update_source(source_id: str, source: SourceCreate, db: AsyncSession = Depends(get_db)):
+async def update_source(source_id: str, source: SourceCreate):
     """Update an existing source."""
-    repo = SourceRepository(db)
+    repo = SourceRepository()
     existing = await repo.get_source_by_id(source_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Source not found")
@@ -236,19 +235,22 @@ async def update_source(source_id: str, source: SourceCreate, db: AsyncSession =
         categories=source.categories,
         enabled=source.enabled,
     )
-    await db.commit()
     return result
 
 
 @app.delete("/api/v1/sources/{source_id}", status_code=204, tags=["Sources"])
-async def delete_source(source_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_source(source_id: str):
     """Delete a source and its articles."""
-    repo = SourceRepository(db)
-    source = await repo.get_source_by_id(source_id)
+    from src.db.models import Article, Source
+
+    source = await Source.get(source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
-    await db.delete(source)
-    await db.commit()
+
+    # Delete associated articles
+    await Article.find(Article.source.id == source_id).delete()
+    # Delete the source
+    await source.delete()
 
 
 # --- Articles ---
@@ -260,60 +262,54 @@ async def list_articles(
     category: Optional[str] = Query(None, description="Filter by AI category"),
     limit: int = Query(20, ge=1, le=100, description="Number of articles to return"),
     digested: Optional[bool] = Query(None, description="Filter by digested status"),
-    db: AsyncSession = Depends(get_db),
 ):
     """List articles with optional filters."""
-    repo = ArticleRepository(db)
+    from src.db.models import Article
 
     if category:
+        repo = ArticleRepository()
         articles = await repo.get_articles_by_category(category, limit=limit)
     else:
-        # Get recent articles from DB
-        from sqlalchemy import desc, select
-
-        from src.db.models import Article
-
-        query = select(Article).order_by(desc(Article.published_at)).limit(limit)
+        query = Article.find().sort(Article.published_at, -1).limit(limit)
         if source_id:
-            query = query.where(Article.source_id == source_id)
+            query = query.find(Article.source.id == source_id)
         if digested is not None:
-            query = query.where(Article.is_digested == digested)
+            query = query.find(Article.is_digested == digested)
+        articles = await query.to_list()
 
-        result = await db.execute(query)
-        articles = list(result.scalars().all())
-
-    return [
-        ArticleResponse(
-            id=a.id,
-            title=a.title,
-            url=a.url,
-            summary=a.summary,
-            author=a.author,
-            published_at=str(a.published_at) if a.published_at else None,
-            ai_summary=a.ai_summary,
-            ai_categories=a.ai_categories or [],
-            relevance_score=a.relevance_score or 0.0,
-            source_name=a.source.name if a.source else None,
-            image_url=a.image_url,
+    result = []
+    for a in articles:
+        source_name = a.source.name if a.source else None
+        result.append(
+            ArticleResponse(
+                id=str(a.id),
+                title=a.title,
+                url=a.url,
+                summary=a.summary,
+                author=a.author,
+                published_at=str(a.published_at) if a.published_at else None,
+                ai_summary=a.ai_summary,
+                ai_categories=a.ai_categories or [],
+                relevance_score=a.relevance_score or 0.0,
+                source_name=source_name,
+                image_url=a.image_url,
+            )
         )
-        for a in articles
-    ]
+    return result
 
 
 @app.get("/api/v1/articles/{article_id}", response_model=ArticleResponse, tags=["Articles"])
-async def get_article(article_id: str, db: AsyncSession = Depends(get_db)):
+async def get_article(article_id: str):
     """Get a single article by ID."""
-    from sqlalchemy import select
-
     from src.db.models import Article
 
-    result = await db.execute(select(Article).where(Article.id == article_id))
-    article = result.scalar_one_or_none()
+    article = await Article.get(article_id)
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
 
+    source_name = article.source.name if article.source else None
     return ArticleResponse(
-        id=article.id,
+        id=str(article.id),
         title=article.title,
         url=article.url,
         summary=article.summary,
@@ -322,7 +318,7 @@ async def get_article(article_id: str, db: AsyncSession = Depends(get_db)):
         ai_summary=article.ai_summary,
         ai_categories=article.ai_categories or [],
         relevance_score=article.relevance_score or 0.0,
-        source_name=article.source.name if article.source else None,
+        source_name=source_name,
         image_url=article.image_url,
     )
 
@@ -331,19 +327,23 @@ async def get_article(article_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @app.get("/api/v1/digests", response_model=list[DigestResponse], tags=["Digests"])
-async def list_digests(limit: int = Query(10, ge=1, le=50), db: AsyncSession = Depends(get_db)):
+async def list_digests(limit: int = Query(10, ge=1, le=50)):
     """List recent digests."""
-    repo = DigestRepository(db)
+    repo = DigestRepository()
     digests = await repo.get_recent_digests(limit=limit)
 
     result = []
     for digest in digests:
+        # Fetch associated digest articles
+        from src.db.models import DigestArticle
+
+        das = await DigestArticle.find(DigestArticle.digest.id == digest.id).to_list()
         articles = []
-        for da in digest.articles:
+        for da in das:
             if da.article:
                 articles.append(
                     {
-                        "id": da.article.id,
+                        "id": str(da.article.id),
                         "title": da.article.title,
                         "url": da.article.url,
                         "ai_summary": da.article.ai_summary,
@@ -352,7 +352,7 @@ async def list_digests(limit: int = Query(10, ge=1, le=50), db: AsyncSession = D
                 )
         result.append(
             DigestResponse(
-                id=digest.id,
+                id=str(digest.id),
                 title=digest.title,
                 summary=digest.summary,
                 category=digest.category,
@@ -367,28 +367,21 @@ async def list_digests(limit: int = Query(10, ge=1, le=50), db: AsyncSession = D
 
 
 @app.get("/api/v1/digests/{digest_id}", response_model=DigestResponse, tags=["Digests"])
-async def get_digest(digest_id: str, db: AsyncSession = Depends(get_db)):
+async def get_digest(digest_id: str):
     """Get a single digest by ID."""
-    from sqlalchemy import select
-    from sqlalchemy.orm import selectinload
-
     from src.db.models import Digest, DigestArticle
 
-    result = await db.execute(
-        select(Digest)
-        .where(Digest.id == digest_id)
-        .options(selectinload(Digest.articles).selectinload(DigestArticle.article))
-    )
-    digest = result.scalar_one_or_none()
+    digest = await Digest.get(digest_id)
     if not digest:
         raise HTTPException(status_code=404, detail="Digest not found")
 
+    das = await DigestArticle.find(DigestArticle.digest.id == digest_id).to_list()
     articles = []
-    for da in digest.articles:
+    for da in das:
         if da.article:
             articles.append(
                 {
-                    "id": da.article.id,
+                    "id": str(da.article.id),
                     "title": da.article.title,
                     "url": da.article.url,
                     "ai_summary": da.article.ai_summary,
@@ -397,7 +390,7 @@ async def get_digest(digest_id: str, db: AsyncSession = Depends(get_db)):
             )
 
     return DigestResponse(
-        id=digest.id,
+        id=str(digest.id),
         title=digest.title,
         summary=digest.summary,
         category=digest.category,
@@ -472,10 +465,9 @@ async def list_notifiers():
 
 
 @app.post("/api/v1/sources/reload", response_model=dict, tags=["Sources"])
-async def reload_sources(db: AsyncSession = Depends(get_db)):
+async def reload_sources():
     """Reload sources from the YAML config file into the database."""
-
-    repo = SourceRepository(db)
+    repo = SourceRepository()
     sources = get_enabled_sources()
     count = 0
     for src in sources:
@@ -487,5 +479,4 @@ async def reload_sources(db: AsyncSession = Depends(get_db)):
             enabled=src.get("enabled", True),
         )
         count += 1
-    await db.commit()
     return {"message": f"Reloaded {count} sources from config", "count": count}

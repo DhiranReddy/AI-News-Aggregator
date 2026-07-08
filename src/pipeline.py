@@ -3,12 +3,9 @@
 import asyncio
 import logging
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from src.aggregator.engine import AggregationEngine
 from src.config import config
 from src.db.repository import ArticleRepository, DigestRepository, SourceRepository
-from src.db.session import get_session
 from src.fetchers.factory import create_fetcher
 from src.notifiers.factory import get_configured_notifiers
 from src.sources_loader import get_enabled_sources
@@ -29,21 +26,19 @@ class NewsPipeline:
         """Execute one complete pipeline cycle."""
         logger.info("Starting news pipeline cycle...")
 
-        async for session in get_session():
-            try:
-                await self._sync_sources(session)
-                articles = await self._fetch_all(session)
-                await self._summarize_all(session, articles)
-                await self._aggregate_and_notify(session)
-                logger.info("Pipeline cycle completed successfully")
-            except Exception as e:
-                logger.exception("Pipeline cycle failed: %s", e)
-                await session.rollback()
-                raise
+        try:
+            await self._sync_sources()
+            articles = await self._fetch_all()
+            await self._summarize_all(articles)
+            await self._aggregate_and_notify()
+            logger.info("Pipeline cycle completed successfully")
+        except Exception as e:
+            logger.exception("Pipeline cycle failed: %s", e)
+            raise
 
-    async def _sync_sources(self, session: AsyncSession) -> None:
+    async def _sync_sources(self) -> None:
         """Sync source configurations from YAML to database."""
-        repo = SourceRepository(session)
+        repo = SourceRepository()
         sources = get_enabled_sources()
 
         for src in sources:
@@ -57,10 +52,10 @@ class NewsPipeline:
 
         logger.info("Synced %d sources to database", len(sources))
 
-    async def _fetch_all(self, session: AsyncSession) -> list[dict]:
+    async def _fetch_all(self) -> list[dict]:
         """Fetch articles from all enabled sources."""
-        repo = SourceRepository(session)
-        article_repo = ArticleRepository(session)
+        repo = SourceRepository()
+        article_repo = ArticleRepository()
         sources = await repo.get_enabled_sources()
 
         all_articles: list[dict] = []
@@ -117,7 +112,7 @@ class NewsPipeline:
                 )
                 stored_articles.append(
                     {
-                        "id": article.id,
+                        "id": str(article.id),
                         "title": article.title,
                         "url": article.url,
                         "content": article.content,
@@ -132,13 +127,13 @@ class NewsPipeline:
 
         return stored_articles
 
-    async def _summarize_all(self, session: AsyncSession, articles: list[dict]) -> None:
+    async def _summarize_all(self, articles: list[dict]) -> None:
         """Run AI summarization on all fetched articles."""
         if not articles:
             logger.info("No articles to summarize")
             return
 
-        repo = ArticleRepository(session)
+        repo = ArticleRepository()
         tasks = []
 
         for article in articles:
@@ -168,14 +163,14 @@ class NewsPipeline:
             logger.warning("Failed to summarize '%s': %s", article.get("title", ""), e)
             return False
 
-    async def _aggregate_and_notify(self, session: AsyncSession) -> None:
+    async def _aggregate_and_notify(self) -> None:
         """Group articles by interests, create digests, and send notifications."""
         if not self.notifiers:
             logger.info("No notifiers configured, skipping notification step")
             return
 
-        article_repo = ArticleRepository(session)
-        digest_repo = DigestRepository(session)
+        article_repo = ArticleRepository()
+        digest_repo = DigestRepository()
 
         # Get undigested articles with AI summaries
         articles = await article_repo.get_undigested_articles(
@@ -190,7 +185,7 @@ class NewsPipeline:
         # Convert to dict format for the aggregation engine
         article_dicts = [
             {
-                "id": a.id,
+                "id": str(a.id),
                 "title": a.title,
                 "url": a.url,
                 "content": a.content,
@@ -241,7 +236,7 @@ class NewsPipeline:
                 success = await notifier.send_digest(digest_data)
                 if success:
                     channel = type(notifier).__name__.replace("Notifier", "").lower()
-                    await digest_repo.mark_sent(digest.id, channel)
+                    await digest_repo.mark_sent(str(digest.id), channel)
 
             all_article_ids.update(digest_data["article_ids"])
 
