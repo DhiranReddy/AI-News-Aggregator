@@ -38,23 +38,43 @@ class RSSFetcher(BaseFetcher):
 
     def _parse_entry(self, entry: dict) -> Optional[FetchedItem]:
         """Parse a single RSS entry into a FetchedItem."""
-        title = entry.get("title", "")
+        # Get title - handle non-string values (feedparser can return None)
+        title = entry.get("title")
+        if title and not isinstance(title, str):
+            title = str(title)
         if not title:
             return None
+        title = title.strip()
 
-        link = entry.get("link", "")
+        # Get link - handle non-string values
+        link = entry.get("link")
+        if link and not isinstance(link, str):
+            link = str(link)
         if not link:
             return None
+        link = link.strip()
 
         # Extract content
         content = None
         if hasattr(entry, "content") and entry.content:
-            content = entry.content[0].get("value", "")
-        elif hasattr(entry, "description") and entry.description:
-            content = entry.description
+            try:
+                content = entry.content[0].get("value", "")
+                if content and not isinstance(content, str):
+                    content = str(content)
+            except Exception:
+                content = None
+        if not content and hasattr(entry, "description") and entry.description:
+            try:
+                content = entry.description
+                if content and not isinstance(content, str):
+                    content = str(content)
+            except Exception:
+                content = None
 
         # Extract summary
         summary = entry.get("summary")
+        if summary and not isinstance(summary, str):
+            summary = str(summary)
         if summary and summary == content:
             summary = None
 
@@ -62,6 +82,8 @@ class RSSFetcher(BaseFetcher):
         author = None
         if hasattr(entry, "author") and entry.author:
             author = entry.author
+            if author and not isinstance(author, str):
+                author = str(author)
 
         # Parse publish date
         published_at = None
@@ -93,15 +115,13 @@ class RSSFetcher(BaseFetcher):
                     image_url = media.get("url")
                     break
 
-        # Try to get image from media_thumbnail
         if not image_url and hasattr(entry, "media_thumbnail") and entry.media_thumbnail:
             image_url = entry.media_thumbnail[0].get("url")
 
-        # Try to get image from links
         if not image_url and hasattr(entry, "links"):
-            for link in entry.links:
-                if "image" in link.get("type", ""):
-                    image_url = link.get("href")
+            for link_obj in entry.links:
+                if "image" in link_obj.get("type", ""):
+                    image_url = link_obj.get("href")
                     break
 
         metadata = {
@@ -109,8 +129,8 @@ class RSSFetcher(BaseFetcher):
         }
 
         return FetchedItem(
-            title=title.strip() if title else "",
-            url=link.strip() if link else "",
+            title=title,
+            url=link,
             content=content.strip() if content else None,
             summary=summary.strip() if summary else None,
             author=author,

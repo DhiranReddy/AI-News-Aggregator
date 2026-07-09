@@ -1,0 +1,32 @@
+# Blocked/Low-Quality Keywords
+# Articles matching these keywords in title/content will be skipped
+coupon
+coupons
+promo code
+promo codes
+discount
+discounts
+promo
+deal
+deals
+free shipping
+save up to
+% off
+off coupon
+off promo
+giveaway
+giveaways
+sweepstakes
+sponsored
+advertisement
+# Price/Product related
+best buy
+walmart
+amazon
+paddle
+paddles
+pickleball
+litter-robot
+promo codes
+coupon offers
+discount codes

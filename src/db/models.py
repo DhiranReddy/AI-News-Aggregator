@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from beanie import Document, Link, before_event, Insert, Replace
+from beanie import Document, Insert, Link, Replace, before_event
 from pydantic import Field
 
 

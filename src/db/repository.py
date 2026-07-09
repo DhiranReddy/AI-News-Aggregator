@@ -3,8 +3,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from pymongo import DESCENDING
-
 from src.db.models import Article, Digest, DigestArticle, Source
 
 
