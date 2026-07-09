@@ -3,6 +3,7 @@
 import logging
 from collections import defaultdict
 
+from src.config import config
 from src.sources_loader import get_user_interests
 
 logger = logging.getLogger(__name__)
@@ -13,6 +14,7 @@ class AggregationEngine:
 
     def __init__(self):
         self.interests = get_user_interests()
+        self.min_relevance_score = config.app.min_relevance_score
 
     def match_articles_to_interests(self, articles: list[dict]) -> dict[str, list[dict]]:
         """
@@ -28,6 +30,11 @@ class AggregationEngine:
         grouped: dict[str, list[dict]] = defaultdict(list)
 
         for article in articles:
+            # Skip articles below minimum relevance score
+            relevance = article.get("relevance_score", 0) or 0
+            if relevance < self.min_relevance_score:
+                continue
+
             title_lower = (article.get("title") or "").lower()
             summary_lower = (article.get("ai_summary") or "").lower()
             content_lower = (article.get("content") or "").lower()

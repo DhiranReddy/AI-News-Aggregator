@@ -10,7 +10,6 @@ from src.db.repository import ArticleRepository, DigestRepository, SourceReposit
 from src.fetchers.factory import create_fetcher
 from src.notifiers.factory import get_configured_notifiers
 from src.sources_loader import get_enabled_sources
-from src.summarizer.llm_summarizer import LLMSummarizer
 from src.summarizer.hf_summarizer import HFSummarizer
 
 logger = logging.getLogger(__name__)
@@ -20,15 +19,39 @@ class NewsPipeline:
     """End-to-end pipeline: Fetch → Summarize → Aggregate → Notify."""
 
     def __init__(self):
-        backend = config.llm.backend.lower()
-        if backend == "huggingface":
-            logger.info("Using HuggingFace summarizer (model: %s)", config.llm.hf_model)
-            self.summarizer = HFSummarizer()
-        else:
-            logger.info("Using OpenAI summarizer (model: %s)", config.llm.model)
-            self.summarizer = LLMSummarizer()
+        logger.info("Using Hugging Face summarizer (model: %s)", config.llm.hf_model)
+        self.summarizer = HFSummarizer()
         self.aggregator = AggregationEngine()
         self.notifiers = get_configured_notifiers()
+        # Load blocklisted keywords
+        self.blocked_keywords = self._load_blocked_keywords()
+
+    def _load_blocked_keywords(self) -> list[str]:
+        """Load blocked/low-quality keywords from file."""
+        keywords = []
+        try:
+            with open(config.app.blocked_keywords_file, "r") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        keywords.append(line.lower())
+            if keywords:
+                logger.info("Loaded %d blocked keywords", len(keywords))
+        except FileNotFoundError:
+            logger.debug("No blocked keywords file found at %s", config.app.blocked_keywords_file)
+        except Exception as e:
+            logger.warning("Failed to load blocked keywords: %s", e)
+        return keywords
+
+    def _is_blocked(self, title: str, content: str) -> bool:
+        """Check if an article matches any blocked keywords."""
+        if not self.blocked_keywords:
+            return False
+        text = (title + " " + content).lower()
+        for keyword in self.blocked_keywords:
+            if keyword in text:
+                return True
+        return False
 
     async def run_once(self) -> None:
         """Execute one complete pipeline cycle."""
@@ -104,6 +127,11 @@ class NewsPipeline:
             try:
                 # Skip articles older than the fetch interval
                 if item.published_at and item.published_at < cutoff:
+                    continue
+
+                # Skip articles matching blocked keywords
+                if self._is_blocked(item.title, item.content or ""):
+                    logger.debug("Skipped blocked article: %s", item.title)
                     continue
 
                 # Dedup check

@@ -14,7 +14,8 @@ import logging
 import sys
 
 from src.config import config
-from src.db.session import close_db, init_db as mongo_init_db
+from src.db.session import close_db
+from src.db.session import init_db as mongo_init_db
 from src.scheduler import NewsScheduler
 
 # Configure logging

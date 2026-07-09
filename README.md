@@ -1,6 +1,6 @@
 # AI News Aggregator
 
-An AI-powered news aggregator that fetches content from RSS feeds, YouTube channels, and websites, summarizes articles using LLM, groups them by your interests, and delivers curated digests via email, Telegram, Discord, and Slack.
+An AI-powered news aggregator that fetches content from RSS feeds, YouTube channels, and websites, summarizes articles using Hugging Face, groups them by your interests, and delivers curated digests via email, Telegram, Discord, and Slack.
 
 ## Architecture
 
@@ -10,11 +10,11 @@ sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
                         ┌───────────────┼───────────────┐
                         ▼               ▼               ▼
                    Fetchers         Summarizer      Aggregator
-                  (RSS/Web)         (OpenAI)      (Interest-based)
+                  (RSS/Web)      (Hugging Face)   (Interest-based)
                         │               │               │
                         ▼               ▼               ▼
                    ┌──────────────────────────────────────┐
-                   │            PostgreSQL (DB)            │
+                   │             MongoDB (DB)              │
                    └──────────────────────────────────────┘
                                         │
                                         ▼
@@ -24,7 +24,7 @@ sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
 ## Features
 
 - **Multi-source fetching**: RSS feeds, YouTube channels (via RSS), and web scraping
-- **AI summarization**: Uses OpenAI (GPT-4o-mini) to summarize articles and assign categories
+- **AI summarization**: Uses Hugging Face Inference API to summarize articles and assign categories
 - **Interest-based aggregation**: Matches articles to your predefined interests via keyword scoring
 - **Deduplication**: Prevents duplicate articles within a configurable time window
 - **Multi-channel delivery**: Email (HTML), Telegram, Discord (embeds), Slack (Block Kit)
@@ -49,10 +49,13 @@ Edit `.env` with your credentials:
 
 ```env
 # Required: Database
-DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/ai_news_aggregator
+DATABASE_URL=mongodb://localhost:27017/ai_news_aggregator
+MONGO_DB_NAME=ai_news_aggregator
 
-# Required: OpenAI for AI summarization
-OPENAI_API_KEY=sk-your-key-here
+# Required: Hugging Face for AI summarization
+LLM_BACKEND=huggingface
+HF_TOKEN=hf-your-token-here
+HF_MODEL=mistralai/Mistral-7B-Instruct-v0.3
 
 # Optional: Email notifications
 SMTP_HOST=smtp.gmail.com
@@ -81,7 +84,7 @@ Edit `sources.yaml` to customize:
 ### 3. Database
 
 ```bash
-# Ensure PostgreSQL is running, then initialize tables
+# Ensure MongoDB is running, then initialize collections/indexes
 python main.py --init-db
 ```
 
@@ -138,7 +141,7 @@ user_interests:
 │   │   ├── web_fetcher.py      # HTML scraping fetcher
 │   │   └── factory.py          # Fetcher factory
 │   ├── summarizer/
-│   │   └── llm_summarizer.py   # OpenAI-powered summarization
+│   │   └── hf_summarizer.py    # Hugging Face-powered summarization
 │   ├── aggregator/
 │   │   └── engine.py           # Interest-matching engine
 │   └── notifiers/

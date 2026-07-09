@@ -23,12 +23,31 @@ class DatabaseConfig:
 
 
 @dataclass
+class NVIDIAConfig:
+    api_key: Optional[str] = field(default_factory=lambda: os.getenv("NVIDIA_API_KEY"))
+    model: str = field(
+        default_factory=lambda: os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct")
+    )
+    base_url: str = field(
+        default_factory=lambda: os.getenv(
+            "NVIDIA_BASE_URL",
+            "https://integrate.api.nvidia.com/v1",
+        )
+    )
+    timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("NVIDIA_TIMEOUT_SECONDS", "120"))
+    )
+
+
+@dataclass
 class LLMConfig:
+    backend: str = field(default_factory=lambda: os.getenv("LLM_BACKEND", "huggingface"))
     api_key: Optional[str] = field(default_factory=lambda: os.getenv("OPENAI_API_KEY"))
     model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-4o-mini"))
-    backend: str = field(default_factory=lambda: os.getenv("LLM_BACKEND", "openai"))
     hf_token: Optional[str] = field(default_factory=lambda: os.getenv("HF_TOKEN"))
-    hf_model: str = field(default_factory=lambda: os.getenv("HF_MODEL", "mistralai/Mistral-7B-Instruct-v0.3"))
+    hf_model: str = field(
+        default_factory=lambda: os.getenv("HF_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
+    )
     hf_api_url: Optional[str] = field(default_factory=lambda: os.getenv("HF_API_URL"))
 
 
@@ -72,9 +91,13 @@ class SlackConfig:
 
 @dataclass
 class AppConfig:
-    fetch_interval_minutes: int = int(os.getenv("FETCH_INTERVAL_MINUTES", "60"))
+    fetch_interval_minutes: int = int(os.getenv("FETCH_INTERVAL_MINUTES", "180"))
     top_n_articles: int = int(os.getenv("TOP_N_ARTICLES", "10"))
     dedup_window_hours: int = int(os.getenv("DEDUP_WINDOW_HOURS", "48"))
+    min_relevance_score: float = float(os.getenv("MIN_RELEVANCE_SCORE", "0.3"))
+    blocked_keywords_file: str = field(
+        default_factory=lambda: os.getenv("BLOCKED_KEYWORDS_FILE", "blocked_keywords.txt")
+    )
     log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
     sources_file: str = field(default_factory=lambda: os.getenv("SOURCES_FILE", "sources.yaml"))
     api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))
@@ -85,6 +108,7 @@ class AppConfig:
 class Config:
     db: DatabaseConfig = field(default_factory=DatabaseConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
+    nvidia: NVIDIAConfig = field(default_factory=NVIDIAConfig)
     email: EmailConfig = field(default_factory=EmailConfig)
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     discord: DiscordConfig = field(default_factory=DiscordConfig)
