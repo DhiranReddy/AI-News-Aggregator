@@ -1,0 +1,46 @@
+"""Factory for configured summarization backends."""
+
+import logging
+from typing import Protocol
+
+from src.config import config
+from src.summarizer.hf_summarizer import HFSummarizer
+from src.summarizer.llm_summarizer import LLMSummarizer
+from src.summarizer.nvidia_summarizer import NVIDIASummarizer
+
+logger = logging.getLogger(__name__)
+
+
+class Summarizer(Protocol):
+    """Protocol shared by supported summarization backends."""
+
+    @property
+    def client(self): ...
+
+    async def summarize(self, title: str, content: str | None, summary: str | None = None) -> dict:
+        """Summarize and classify an article."""
+        ...
+
+    async def generate_digest_summary(self, articles: list[dict], category: str) -> str:
+        """Generate a digest-level summary."""
+        ...
+
+
+def create_summarizer() -> Summarizer:
+    """Create the configured summarizer backend."""
+    backend = config.llm.backend
+    if backend in {"huggingface", "hf"}:
+        summarizer = HFSummarizer()
+        model = config.llm.hf_model
+    elif backend in {"openai", "llm"}:
+        summarizer = LLMSummarizer()
+        model = config.llm.model
+    elif backend in {"nvidia", "nim"}:
+        summarizer = NVIDIASummarizer()
+        model = config.nvidia.model
+    else:
+        supported = "huggingface, openai, nvidia"
+        raise ValueError(f"Unsupported LLM_BACKEND {backend!r}; expected one of: {supported}")
+
+    logger.info("Using %s summarizer (model: %s)", backend, model)
+    return summarizer

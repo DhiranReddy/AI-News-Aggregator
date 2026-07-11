@@ -10,7 +10,7 @@ from src.db.repository import ArticleRepository, DigestRepository, SourceReposit
 from src.fetchers.factory import create_fetcher
 from src.notifiers.factory import get_configured_notifiers
 from src.sources_loader import get_enabled_sources
-from src.summarizer.hf_summarizer import HFSummarizer
+from src.summarizer.factory import create_summarizer
 
 logger = logging.getLogger(__name__)
 
@@ -19,10 +19,11 @@ class NewsPipeline:
     """End-to-end pipeline: Fetch → Summarize → Aggregate → Notify."""
 
     def __init__(self):
-        logger.info("Using Hugging Face summarizer (model: %s)", config.llm.hf_model)
-        self.summarizer = HFSummarizer()
+        self.summarizer = create_summarizer()
         self.aggregator = AggregationEngine()
         self.notifiers = get_configured_notifiers()
+        self.fetch_semaphore = asyncio.Semaphore(max(1, config.app.max_fetch_concurrency))
+        self.summary_semaphore = asyncio.Semaphore(max(1, config.app.max_summary_concurrency))
         # Load blocklisted keywords
         self.blocked_keywords = self._load_blocked_keywords()
 
@@ -95,7 +96,7 @@ class NewsPipeline:
         for source in sources:
             try:
                 fetcher = create_fetcher(source.source_type, source.name, source.url)
-                fetch_tasks.append(self._fetch_source(fetcher, source, article_repo))
+                fetch_tasks.append(self._fetch_source_limited(fetcher, source, article_repo))
             except ValueError as e:
                 logger.warning("Skipping source '%s': %s", source.name, e)
                 continue
@@ -109,6 +110,13 @@ class NewsPipeline:
 
         logger.info("Total new/updated articles fetched: %d", len(all_articles))
         return all_articles
+
+    async def _fetch_source_limited(
+        self, fetcher, source, article_repo: ArticleRepository
+    ) -> list[dict]:
+        """Fetch from a source while respecting the configured concurrency limit."""
+        async with self.fetch_semaphore:
+            return await self._fetch_source(fetcher, source, article_repo)
 
     async def _fetch_source(self, fetcher, source, article_repo: ArticleRepository) -> list[dict]:
         """Fetch from a single source and store articles in DB."""
@@ -144,7 +152,7 @@ class NewsPipeline:
                     continue
 
                 article = await article_repo.upsert_article(
-                    source_id=source.id,
+                    source_id=str(source.id),
                     title=item.title,
                     url=item.url,
                     content=item.content,
@@ -181,11 +189,16 @@ class NewsPipeline:
         tasks = []
 
         for article in articles:
-            tasks.append(self._summarize_article(repo, article))
+            tasks.append(self._summarize_article_limited(repo, article))
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
         success_count = sum(1 for r in results if r is True)
         logger.info("AI summaries generated for %d/%d articles", success_count, len(articles))
+
+    async def _summarize_article_limited(self, repo: ArticleRepository, article: dict) -> bool:
+        """Summarize one article while respecting the configured concurrency limit."""
+        async with self.summary_semaphore:
+            return await self._summarize_article(repo, article)
 
     async def _summarize_article(self, repo: ArticleRepository, article: dict) -> bool:
         """Summarize a single article using LLM."""

@@ -9,9 +9,6 @@ from src.db.models import Article, Digest, DigestArticle, Source
 class SourceRepository:
     """Repository for Source CRUD operations."""
 
-    def __init__(self, session=None):
-        self.session = session  # Kept for API compatibility; Beanie doesn't use sessions
-
     async def upsert_source(
         self,
         name: str,
@@ -58,9 +55,6 @@ class SourceRepository:
 
 class ArticleRepository:
     """Repository for Article CRUD operations."""
-
-    def __init__(self, session=None):
-        self.session = session  # Kept for API compatibility; Beanie doesn't use sessions
 
     async def upsert_article(
         self,
@@ -178,9 +172,6 @@ class ArticleRepository:
 
 class DigestRepository:
     """Repository for Digest CRUD operations."""
-
-    def __init__(self, session=None):
-        self.session = session  # Kept for API compatibility; Beanie doesn't use sessions
 
     async def create_digest(
         self,

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 import feedparser
+import httpx
 from dateutil import parser as date_parser
 
 from src.fetchers.base import BaseFetcher, FetchedItem
@@ -18,7 +19,18 @@ class RSSFetcher(BaseFetcher):
     async def fetch(self) -> list[FetchedItem]:
         """Parse the RSS feed and return normalized items."""
         try:
-            feed = feedparser.parse(self.source_url)
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+                response = await client.get(
+                    self.source_url,
+                    headers={
+                        "User-Agent": (
+                            "AI-News-Aggregator/0.1 "
+                            "(compatible; RSS fetcher; +https://example.local)"
+                        )
+                    },
+                )
+                response.raise_for_status()
+            feed = feedparser.parse(response.content)
         except Exception as e:
             logger.error("Failed to parse RSS feed %s: %s", self.source_url, e)
             return []
@@ -103,6 +115,10 @@ class RSSFetcher(BaseFetcher):
                 if date_str:
                     try:
                         published_at = date_parser.parse(date_str)
+                        if published_at.tzinfo is None:
+                            published_at = published_at.replace(tzinfo=timezone.utc)
+                        else:
+                            published_at = published_at.astimezone(timezone.utc)
                         break
                     except Exception:
                         pass

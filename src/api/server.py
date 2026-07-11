@@ -9,8 +9,9 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from src.config import config
 from src.db.repository import ArticleRepository, DigestRepository, SourceRepository
-from src.db.session import get_session, init_db
+from src.db.session import close_db, init_db
 from src.notifiers.factory import get_configured_notifiers
 from src.pipeline import NewsPipeline
 from src.sources_loader import get_enabled_sources, get_user_interests
@@ -105,13 +106,31 @@ _pipeline_last_status = "idle"
 _pipeline_last_message: Optional[str] = None
 
 
-# --- Dependencies ---
+async def _fetch_linked_document(link):
+    """Resolve a Beanie Link if needed, otherwise return the document."""
+    if not link:
+        return None
+    if hasattr(link, "fetch"):
+        return await link.fetch()
+    return link
 
 
-async def get_db():
-    """Yield a dummy session for compatibility with repository pattern."""
-    async for _ in get_session():
-        yield None
+async def _article_source_name(article) -> Optional[str]:
+    source = await _fetch_linked_document(article.source)
+    return source.name if source else None
+
+
+async def _digest_article_payload(digest_article) -> Optional[dict]:
+    article = await _fetch_linked_document(digest_article.article)
+    if not article:
+        return None
+    return {
+        "id": str(article.id),
+        "title": article.title,
+        "url": article.url,
+        "ai_summary": article.ai_summary,
+        "relevance_score": article.relevance_score,
+    }
 
 
 # --- App ---
@@ -122,8 +141,11 @@ async def lifespan(app: FastAPI):
     """Initialize DB on startup."""
     logger.info("Starting API server...")
     await init_db()
-    yield
-    logger.info("Shutting down API server...")
+    try:
+        yield
+    finally:
+        logger.info("Shutting down API server...")
+        await close_db()
 
 
 app = FastAPI(
@@ -138,8 +160,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=config.app.cors_origins,
+    allow_credentials=config.app.cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -280,7 +302,7 @@ async def list_articles(
 
     result = []
     for a in articles:
-        source_name = a.source.name if a.source else None
+        source_name = await _article_source_name(a)
         result.append(
             ArticleResponse(
                 id=str(a.id),
@@ -308,7 +330,7 @@ async def get_article(article_id: str):
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
 
-    source_name = article.source.name if article.source else None
+    source_name = await _article_source_name(article)
     return ArticleResponse(
         id=str(article.id),
         title=article.title,
@@ -341,16 +363,9 @@ async def list_digests(limit: int = Query(10, ge=1, le=50)):
         das = await DigestArticle.find({"digest.$id": digest.id}).to_list()
         articles = []
         for da in das:
-            if da.article:
-                articles.append(
-                    {
-                        "id": str(da.article.id),
-                        "title": da.article.title,
-                        "url": da.article.url,
-                        "ai_summary": da.article.ai_summary,
-                        "relevance_score": da.article.relevance_score,
-                    }
-                )
+            article_payload = await _digest_article_payload(da)
+            if article_payload:
+                articles.append(article_payload)
         result.append(
             DigestResponse(
                 id=str(digest.id),
@@ -376,19 +391,12 @@ async def get_digest(digest_id: str):
     if not digest:
         raise HTTPException(status_code=404, detail="Digest not found")
 
-    das = await DigestArticle.find({"digest.$id": digest_id}).to_list()
+    das = await DigestArticle.find({"digest.$id": digest.id}).to_list()
     articles = []
     for da in das:
-        if da.article:
-            articles.append(
-                {
-                    "id": str(da.article.id),
-                    "title": da.article.title,
-                    "url": da.article.url,
-                    "ai_summary": da.article.ai_summary,
-                    "relevance_score": da.article.relevance_score,
-                }
-            )
+        article_payload = await _digest_article_payload(da)
+        if article_payload:
+            articles.append(article_payload)
 
     return DigestResponse(
         id=str(digest.id),

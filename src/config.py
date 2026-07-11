@@ -9,6 +9,30 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _get_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None or value == "":
+        return default
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer, got {value!r}") from exc
+
+
+def _get_float(name: str, default: float) -> float:
+    value = os.getenv(name)
+    if value is None or value == "":
+        return default
+    try:
+        return float(value)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a number, got {value!r}") from exc
+
+
+def _get_csv(name: str) -> list[str]:
+    return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
+
+
 @dataclass
 class DatabaseConfig:
     url: str = field(
@@ -35,33 +59,32 @@ class NVIDIAConfig:
         )
     )
     timeout_seconds: float = field(
-        default_factory=lambda: float(os.getenv("NVIDIA_TIMEOUT_SECONDS", "120"))
+        default_factory=lambda: _get_float("NVIDIA_TIMEOUT_SECONDS", 120.0)
     )
 
 
 @dataclass
 class LLMConfig:
-    backend: str = field(default_factory=lambda: os.getenv("LLM_BACKEND", "huggingface"))
+    backend: str = field(
+        default_factory=lambda: os.getenv("LLM_BACKEND", "huggingface").strip().lower()
+    )
     api_key: Optional[str] = field(default_factory=lambda: os.getenv("OPENAI_API_KEY"))
     model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-4o-mini"))
     hf_token: Optional[str] = field(default_factory=lambda: os.getenv("HF_TOKEN"))
     hf_model: str = field(
         default_factory=lambda: os.getenv("HF_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
     )
-    hf_api_url: Optional[str] = field(default_factory=lambda: os.getenv("HF_API_URL"))
 
 
 @dataclass
 class EmailConfig:
     smtp_host: str = field(default_factory=lambda: os.getenv("SMTP_HOST", "smtp.gmail.com"))
-    smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
+    smtp_port: int = field(default_factory=lambda: _get_int("SMTP_PORT", 587))
     smtp_user: Optional[str] = field(default_factory=lambda: os.getenv("SMTP_USER"))
     smtp_password: Optional[str] = field(default_factory=lambda: os.getenv("SMTP_PASSWORD"))
     from_email: Optional[str] = field(default_factory=lambda: os.getenv("FROM_EMAIL"))
     to_emails: list[str] = field(
-        default_factory=lambda: [
-            e.strip() for e in os.getenv("TO_EMAILS", "").split(",") if e.strip()
-        ]
+        default_factory=lambda: _get_csv("TO_EMAILS")
     )
 
 
@@ -69,18 +92,14 @@ class EmailConfig:
 class TelegramConfig:
     bot_token: Optional[str] = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN"))
     chat_ids: list[str] = field(
-        default_factory=lambda: [
-            c.strip() for c in os.getenv("TELEGRAM_CHAT_IDS", "").split(",") if c.strip()
-        ]
+        default_factory=lambda: _get_csv("TELEGRAM_CHAT_IDS")
     )
 
 
 @dataclass
 class DiscordConfig:
     webhook_urls: list[str] = field(
-        default_factory=lambda: [
-            u.strip() for u in os.getenv("DISCORD_WEBHOOK_URLS", "").split(",") if u.strip()
-        ]
+        default_factory=lambda: _get_csv("DISCORD_WEBHOOK_URLS")
     )
 
 
@@ -91,17 +110,26 @@ class SlackConfig:
 
 @dataclass
 class AppConfig:
-    fetch_interval_minutes: int = int(os.getenv("FETCH_INTERVAL_MINUTES", "180"))
-    top_n_articles: int = int(os.getenv("TOP_N_ARTICLES", "10"))
-    dedup_window_hours: int = int(os.getenv("DEDUP_WINDOW_HOURS", "48"))
-    min_relevance_score: float = float(os.getenv("MIN_RELEVANCE_SCORE", "0.3"))
+    fetch_interval_minutes: int = field(
+        default_factory=lambda: _get_int("FETCH_INTERVAL_MINUTES", 180)
+    )
+    top_n_articles: int = field(default_factory=lambda: _get_int("TOP_N_ARTICLES", 10))
+    dedup_window_hours: int = field(default_factory=lambda: _get_int("DEDUP_WINDOW_HOURS", 48))
+    min_relevance_score: float = field(
+        default_factory=lambda: _get_float("MIN_RELEVANCE_SCORE", 0.3)
+    )
+    max_fetch_concurrency: int = field(default_factory=lambda: _get_int("MAX_FETCH_CONCURRENCY", 5))
+    max_summary_concurrency: int = field(
+        default_factory=lambda: _get_int("MAX_SUMMARY_CONCURRENCY", 3)
+    )
     blocked_keywords_file: str = field(
         default_factory=lambda: os.getenv("BLOCKED_KEYWORDS_FILE", "blocked_keywords.txt")
     )
     log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
     sources_file: str = field(default_factory=lambda: os.getenv("SOURCES_FILE", "sources.yaml"))
     api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))
-    api_port: int = int(os.getenv("API_PORT", "8000"))
+    api_port: int = field(default_factory=lambda: _get_int("API_PORT", 8000))
+    cors_origins: list[str] = field(default_factory=lambda: _get_csv("CORS_ORIGINS") or ["*"])
 
 
 @dataclass

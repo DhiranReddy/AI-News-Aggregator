@@ -1,5 +1,6 @@
 """AI-powered summarization and categorization using HuggingFace models."""
 
+import asyncio
 import json
 import logging
 from typing import Optional
@@ -17,9 +18,8 @@ class HFSummarizer:
     def __init__(self):
         token = config.llm.hf_token
         self.model = config.llm.hf_model
-        self.api_url = config.llm.hf_api_url
 
-        if token or self.api_url:
+        if token:
             self.client = InferenceClient(
                 model=self.model,
                 token=token,
@@ -74,8 +74,9 @@ class HFSummarizer:
         )
 
         try:
-            # Use the async-compatible chat completion via text generation
-            response = self.client.chat_completion(
+            # The Hugging Face client is synchronous, so keep it off the event loop.
+            response = await asyncio.to_thread(
+                self.client.chat_completion,
                 messages=[
                     {
                         "role": "user",
@@ -141,7 +142,8 @@ class HFSummarizer:
         )
 
         try:
-            response = self.client.chat_completion(
+            response = await asyncio.to_thread(
+                self.client.chat_completion,
                 messages=[
                     {
                         "role": "user",

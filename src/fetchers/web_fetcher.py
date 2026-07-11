@@ -1,7 +1,7 @@
 """Fetcher for web scraping sources using HTTP + HTML parsing."""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 import httpx
 from bs4 import BeautifulSoup
@@ -135,6 +135,10 @@ class WebFetcher(BaseFetcher):
         if time_el and time_el.get("datetime"):
             try:
                 published_at = datetime.fromisoformat(time_el["datetime"])
+                if published_at.tzinfo is None:
+                    published_at = published_at.replace(tzinfo=timezone.utc)
+                else:
+                    published_at = published_at.astimezone(timezone.utc)
             except Exception:
                 pass
 

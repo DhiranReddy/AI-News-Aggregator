@@ -1,10 +1,13 @@
 """Load source configurations from YAML file."""
 
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yaml
 
 from src.config import config
+
+SUPPORTED_SOURCE_TYPES = {"rss", "youtube", "web"}
 
 
 def load_sources() -> dict:
@@ -16,7 +19,58 @@ def load_sources() -> dict:
     with open(sources_path) as f:
         data = yaml.safe_load(f)
 
+    if not isinstance(data, dict):
+        raise ValueError(f"Sources file must contain a YAML mapping: {sources_path}")
+
+    _validate_sources(data.get("sources", []))
+    _validate_interests(data.get("user_interests", []))
     return data
+
+
+def _validate_sources(sources: object) -> None:
+    if not isinstance(sources, list):
+        raise ValueError("sources must be a list")
+
+    for index, source in enumerate(sources, start=1):
+        if not isinstance(source, dict):
+            raise ValueError(f"sources[{index}] must be a mapping")
+
+        name = source.get("name")
+        source_type = source.get("type")
+        url = source.get("url")
+        categories = source.get("categories", [])
+
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"sources[{index}].name must be a non-empty string")
+        if source_type not in SUPPORTED_SOURCE_TYPES:
+            supported = ", ".join(sorted(SUPPORTED_SOURCE_TYPES))
+            raise ValueError(f"sources[{index}].type must be one of: {supported}")
+        if not isinstance(url, str) or not _is_http_url(url):
+            raise ValueError(f"sources[{index}].url must be an http(s) URL")
+        if not isinstance(categories, list) or not all(isinstance(c, str) for c in categories):
+            raise ValueError(f"sources[{index}].categories must be a list of strings")
+
+
+def _validate_interests(interests: object) -> None:
+    if not isinstance(interests, list):
+        raise ValueError("user_interests must be a list")
+
+    for index, interest in enumerate(interests, start=1):
+        if not isinstance(interest, dict):
+            raise ValueError(f"user_interests[{index}] must be a mapping")
+
+        name = interest.get("name")
+        keywords = interest.get("keywords", [])
+
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"user_interests[{index}].name must be a non-empty string")
+        if not isinstance(keywords, list) or not all(isinstance(k, str) for k in keywords):
+            raise ValueError(f"user_interests[{index}].keywords must be a list of strings")
+
+
+def _is_http_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
 def get_enabled_sources() -> list[dict]:

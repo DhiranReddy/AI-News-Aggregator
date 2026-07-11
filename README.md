@@ -1,6 +1,6 @@
 # AI News Aggregator
 
-An AI-powered news aggregator that fetches content from RSS feeds, YouTube channels, and websites, summarizes articles using Hugging Face, groups them by your interests, and delivers curated digests via email, Telegram, Discord, and Slack.
+An AI-powered news aggregator that fetches content from RSS feeds, YouTube channels, and websites, summarizes articles using a configurable LLM backend, groups them by your interests, and delivers curated digests via email, Telegram, Discord, and Slack.
 
 ## Architecture
 
@@ -10,7 +10,8 @@ sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
                         ┌───────────────┼───────────────┐
                         ▼               ▼               ▼
                    Fetchers         Summarizer      Aggregator
-                  (RSS/Web)      (Hugging Face)   (Interest-based)
+                  (RSS/Web)       (HF/OpenAI/     (Interest-based)
+                                    NVIDIA)
                         │               │               │
                         ▼               ▼               ▼
                    ┌──────────────────────────────────────┐
@@ -24,7 +25,7 @@ sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
 ## Features
 
 - **Multi-source fetching**: RSS feeds, YouTube channels (via RSS), and web scraping
-- **AI summarization**: Uses Hugging Face Inference API to summarize articles and assign categories
+- **AI summarization**: Uses Hugging Face, OpenAI, or NVIDIA NIM to summarize articles and assign categories
 - **Interest-based aggregation**: Matches articles to your predefined interests via keyword scoring
 - **Deduplication**: Prevents duplicate articles within a configurable time window
 - **Multi-channel delivery**: Email (HTML), Telegram, Discord (embeds), Slack (Block Kit)
@@ -40,7 +41,7 @@ sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
 pip install -e ".[dev]"
 
 # Configure environment
-cp .env .env.local  # Edit with your credentials
+cp .env.example .env  # Edit with your credentials
 ```
 
 ### 2. Configuration
@@ -52,10 +53,24 @@ Edit `.env` with your credentials:
 DATABASE_URL=mongodb://localhost:27017/ai_news_aggregator
 MONGO_DB_NAME=ai_news_aggregator
 
-# Required: Hugging Face for AI summarization
+# Required: summarization backend (huggingface, openai, or nvidia)
 LLM_BACKEND=huggingface
+
+# Hugging Face
 HF_TOKEN=hf-your-token-here
 HF_MODEL=mistralai/Mistral-7B-Instruct-v0.3
+
+# OpenAI
+OPENAI_API_KEY=sk-your-token-here
+LLM_MODEL=gpt-4o-mini
+
+# NVIDIA NIM
+NVIDIA_API_KEY=nvapi-your-token-here
+NVIDIA_MODEL=meta/llama-3.3-70b-instruct
+
+# Pipeline controls
+MAX_FETCH_CONCURRENCY=5
+MAX_SUMMARY_CONCURRENCY=3
 
 # Optional: Email notifications
 SMTP_HOST=smtp.gmail.com
@@ -132,7 +147,7 @@ user_interests:
 │   ├── pipeline.py             # Main orchestrator pipeline
 │   ├── scheduler.py            # Periodic scheduler
 │   ├── db/
-│   │   ├── models.py           # SQLAlchemy ORM models
+│   │   ├── models.py           # Beanie ODM models
 │   │   ├── session.py          # DB session management
 │   │   └── repository.py       # CRUD operations
 │   ├── fetchers/
@@ -141,7 +156,10 @@ user_interests:
 │   │   ├── web_fetcher.py      # HTML scraping fetcher
 │   │   └── factory.py          # Fetcher factory
 │   ├── summarizer/
-│   │   └── hf_summarizer.py    # Hugging Face-powered summarization
+│   │   ├── factory.py          # Summarizer backend selection
+│   │   ├── hf_summarizer.py    # Hugging Face-powered summarization
+│   │   ├── llm_summarizer.py   # OpenAI-powered summarization
+│   │   └── nvidia_summarizer.py # NVIDIA NIM-powered summarization
 │   ├── aggregator/
 │   │   └── engine.py           # Interest-matching engine
 │   └── notifiers/

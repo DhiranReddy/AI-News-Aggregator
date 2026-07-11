@@ -1,7 +1,5 @@
 """Database session management with Beanie ODM (MongoDB)."""
 
-from collections.abc import AsyncGenerator
-
 from beanie import init_beanie
 from motor.motor_asyncio import AsyncIOMotorClient
 
@@ -9,13 +7,6 @@ from src.config import config
 from src.db.models import Article, Digest, DigestArticle, Source
 
 client: AsyncIOMotorClient | None = None
-
-
-async def get_session() -> AsyncGenerator[None, None]:
-    """Yield a dummy session for compatibility with existing code patterns.
-    Beanie uses document-level operations, so no session object is needed.
-    """
-    yield None
 
 
 async def init_db() -> None:
