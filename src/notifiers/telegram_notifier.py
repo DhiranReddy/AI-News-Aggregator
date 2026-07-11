@@ -1,5 +1,6 @@
 """Telegram notifier for sending digests via a bot."""
 
+import html
 import logging
 
 import httpx
@@ -13,6 +14,8 @@ logger = logging.getLogger(__name__)
 class TelegramNotifier(BaseNotifier):
     """Send digest messages via a Telegram bot."""
 
+    MAX_MESSAGE_LENGTH = 3900
+
     def is_configured(self) -> bool:
         return bool(config.telegram.bot_token and config.telegram.chat_ids)
 
@@ -22,56 +25,95 @@ class TelegramNotifier(BaseNotifier):
             logger.warning("Telegram notifier is not configured")
             return False
 
-        message = self._build_message(digest_data)
+        messages = self._build_messages(digest_data)
         success = True
 
         async with httpx.AsyncClient(timeout=15.0) as client:
             for chat_id in config.telegram.chat_ids:
-                try:
-                    url = f"https://api.telegram.org/bot{config.telegram.bot_token}/sendMessage"
-                    payload = {
-                        "chat_id": chat_id,
-                        "text": message,
-                        "parse_mode": "HTML",
-                        "disable_web_page_preview": False,
-                    }
-                    response = await client.post(url, json=payload)
-                    response.raise_for_status()
-                    logger.info("Digest sent to Telegram chat %s", chat_id)
-                except Exception as e:
-                    logger.error("Failed to send Telegram message to %s: %s", chat_id, e)
-                    success = False
+                for message in messages:
+                    try:
+                        url = f"https://api.telegram.org/bot{config.telegram.bot_token}/sendMessage"
+                        payload = {
+                            "chat_id": chat_id,
+                            "text": message,
+                            "parse_mode": "HTML",
+                            "disable_web_page_preview": False,
+                        }
+                        response = await client.post(url, json=payload)
+                        if response.is_error:
+                            logger.error(
+                                "Telegram API rejected message for chat %s: HTTP %s - %s",
+                                chat_id,
+                                response.status_code,
+                                response.text[:500],
+                            )
+                            success = False
+                            continue
+                        logger.info("Digest sent to Telegram chat %s", chat_id)
+                    except Exception as e:
+                        logger.error("Failed to send Telegram message to %s: %s", chat_id, e)
+                        success = False
 
         return success
 
-    def _build_message(self, digest_data: dict) -> str:
-        """Build a formatted Telegram message from digest data."""
-        category = digest_data.get("category", "News")
-        summary = digest_data.get("summary", "")
+    def _build_messages(self, digest_data: dict) -> list[str]:
+        """Build one or more formatted Telegram messages from digest data."""
+        category = self._escape(digest_data.get("category", "News"))
+        summary = self._escape(digest_data.get("summary", ""))
         articles = digest_data.get("articles", [])
 
         lines = [
-            f"<b>📰 {category}</b>",
-            f"<i>{summary}</i>",
+            f"<b>News: {category}</b>",
+        ]
+        if summary:
+            lines.append(f"<i>{self._truncate(summary, 700)}</i>")
+
+        lines.extend([
             "",
             "<b>Top Articles:</b>",
             "",
-        ]
+        ])
+
+        messages: list[str] = []
+        current = "\n".join(lines)
 
         for i, article in enumerate(articles[:10], 1):
-            title = article.get("title", "No title")
-            url = article.get("url", "#")
-            source = article.get("source_name", "Unknown")
-            ai_summary = article.get("ai_summary", "")
+            title = self._escape(article.get("title", "No title"))
+            url = self._escape_url(article.get("url", "#"))
+            source = self._escape(article.get("source_name", "Unknown"))
+            ai_summary = self._escape(article.get("ai_summary", ""))
 
-            lines.append(f"{i}. <a href='{url}'>{title}</a>")
-            lines.append(f"   <i>{source}</i>")
+            article_lines = [
+                f'{i}. <a href="{url}">{self._truncate(title, 160)}</a>',
+                f"   <i>{self._truncate(source, 120)}</i>",
+            ]
             if ai_summary:
-                # Truncate summary for Telegram message length limits
-                short_summary = ai_summary[:200] + "..." if len(ai_summary) > 200 else ai_summary
-                lines.append(f"   {short_summary}")
-            lines.append("")
+                article_lines.append(f"   {self._truncate(ai_summary, 260)}")
+            article_lines.append("")
 
-        lines.append("🤖 <i>Curated by AI News Aggregator</i>")
+            current = self._append_or_split(current, "\n".join(article_lines), messages)
 
-        return "\n".join(lines)
+        current = self._append_or_split(current, "<i>Curated by AI News Aggregator</i>", messages)
+        if current:
+            messages.append(current)
+
+        return messages
+
+    def _append_or_split(self, current: str, block: str, messages: list[str]) -> str:
+        if len(current) + len(block) + 2 <= self.MAX_MESSAGE_LENGTH:
+            return f"{current}\n{block}"
+
+        if current:
+            messages.append(current)
+        return block[: self.MAX_MESSAGE_LENGTH]
+
+    def _escape(self, value: object) -> str:
+        return html.escape(str(value or ""), quote=False)
+
+    def _escape_url(self, value: object) -> str:
+        return html.escape(str(value or "#"), quote=True)
+
+    def _truncate(self, value: str, max_length: int) -> str:
+        if len(value) <= max_length:
+            return value
+        return value[: max_length - 3].rstrip() + "..."
