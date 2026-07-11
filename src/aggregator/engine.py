@@ -2,6 +2,7 @@
 
 import logging
 from collections import defaultdict
+from datetime import datetime, timezone
 
 from src.config import config
 from src.sources_loader import get_user_interests
@@ -12,9 +13,15 @@ logger = logging.getLogger(__name__)
 class AggregationEngine:
     """Groups articles by user-defined interest categories based on keywords and AI categories."""
 
+    # Topic cluster similarity threshold – articles sharing this fraction of
+    # words in their titles are considered to be about the same topic.
+    TOPIC_SIMILARITY_THRESHOLD = 0.35
+
     def __init__(self):
         self.interests = get_user_interests()
         self.min_relevance_score = config.app.min_relevance_score
+
+    # ── public API ────────────────────────────────────────────────
 
     def match_articles_to_interests(self, articles: list[dict]) -> dict[str, list[dict]]:
         """
@@ -39,58 +46,46 @@ class AggregationEngine:
             summary_lower = (article.get("ai_summary") or "").lower()
             content_lower = (article.get("content") or "").lower()
             ai_categories = [c.lower() for c in (article.get("ai_categories") or [])]
+            source_categories = [c.lower() for c in (article.get("source_categories") or [])]
 
+            best_match: tuple[str, float] | None = None
             for interest in self.interests:
                 name = interest["name"]
                 keywords = [kw.lower() for kw in interest.get("keywords", [])]
                 score = self._calculate_interest_score(
-                    title_lower, summary_lower, content_lower, ai_categories, keywords
+                    title_lower,
+                    summary_lower,
+                    content_lower,
+                    ai_categories,
+                    source_categories,
+                    keywords,
                 )
 
-                if score > 0:
-                    article_with_score = {**article, "interest_score": score}
-                    grouped[name].append(article_with_score)
+                if score > 0 and (best_match is None or score > best_match[1]):
+                    best_match = (name, score)
 
-        # Sort each group by relevance score
+            if best_match:
+                name, score = best_match
+                final_score = self._calculate_rank_score(article, score)
+                article_with_score = {
+                    **article,
+                    "interest_score": score,
+                    "rank_score": final_score,
+                }
+                grouped[name].append(article_with_score)
+
+        # Sort each group by rank_score descending, then suppress duplicate topics
         for interest_name in grouped:
             grouped[interest_name].sort(
-                key=lambda a: (a.get("interest_score", 0), a.get("relevance_score", 0)),
+                key=lambda a: a.get("rank_score", 0),
                 reverse=True,
+            )
+            # Suppress near-duplicate articles so the digest stays diverse
+            grouped[interest_name] = self._suppress_duplicate_topics(
+                grouped[interest_name]
             )
 
         return dict(grouped)
-
-    def _calculate_interest_score(
-        self,
-        title: str,
-        summary: str,
-        content: str,
-        ai_categories: list[str],
-        keywords: list[str],
-    ) -> float:
-        """
-        Calculate how well an article matches an interest category.
-        Returns a score between 0.0 and 1.0.
-        """
-        score = 0.0
-        text = f"{title} {summary} {content[:1000]}"
-
-        for keyword in keywords:
-            if keyword in text:
-                # Keywords in title are weighted more heavily
-                if keyword in title:
-                    score += 0.4
-                elif keyword in summary:
-                    score += 0.3
-                else:
-                    score += 0.15
-
-        # Boost score if AI categories match interest keywords
-        for category in ai_categories:
-            if any(keyword in category for keyword in keywords):
-                score += 0.2
-
-        return min(score, 1.0)
 
     def build_digest_data(
         self, grouped_articles: dict[str, list[dict]], top_n: int = 10
@@ -119,6 +114,7 @@ class AggregationEngine:
                             "url": a.get("url", ""),
                             "ai_summary": a.get("ai_summary", ""),
                             "relevance_score": a.get("relevance_score", 0),
+                            "rank_score": a.get("rank_score", 0),
                             "source_name": a.get("source_name", ""),
                             "author": a.get("author", ""),
                             "published_at": str(a.get("published_at", "")),
@@ -131,3 +127,137 @@ class AggregationEngine:
             )
 
         return digests
+
+    # ── scoring internals ─────────────────────────────────────────
+
+    def _calculate_interest_score(
+        self,
+        title: str,
+        summary: str,
+        content: str,
+        ai_categories: list[str],
+        source_categories: list[str],
+        keywords: list[str],
+    ) -> float:
+        """
+        Calculate how well an article matches an interest category.
+        Returns a score between 0.0 and 1.0.
+        """
+        score = 0.0
+        text = f"{title} {summary} {content[:1000]}"
+
+        for keyword in keywords:
+            if keyword in text:
+                # Keywords in title are weighted more heavily
+                if keyword in title:
+                    score += 0.4
+                elif keyword in summary:
+                    score += 0.3
+                else:
+                    score += 0.15
+
+        # Boost score if AI categories match interest keywords
+        for category in ai_categories:
+            if any(keyword in category for keyword in keywords):
+                score += 0.2
+
+        for category in source_categories:
+            if any(keyword in category for keyword in keywords):
+                score += 0.15
+
+        return min(score, 1.0)
+
+    def _calculate_rank_score(self, article: dict, interest_score: float) -> float:
+        """
+        Combine match quality, model relevance, recency, source trust,
+        and content length (bonus for substantive articles).
+        """
+        relevance = article.get("relevance_score", 0) or 0
+        trust_weight = article.get("source_trust_weight", 1.0) or 1.0
+        recency_boost = self._recency_boost(article.get("published_at"))
+        length_bonus = self._length_bonus(article.get("content"))
+
+        base_score = (
+            (interest_score * 0.40)
+            + (relevance * 0.25)
+            + (recency_boost * 0.20)
+            + (length_bonus * 0.15)
+        )
+        return base_score * float(trust_weight)
+
+    @staticmethod
+    def _length_bonus(content: str | None) -> float:
+        """
+        Return a small bonus (0.0 – 0.2) for articles that have
+        substantive content (better summary material).
+        """
+        if not content:
+            return 0.0
+        length = len(content.strip())
+        if length > 2000:
+            return 0.20
+        if length > 1000:
+            return 0.15
+        if length > 500:
+            return 0.10
+        if length > 200:
+            return 0.05
+        return 0.0
+
+    def _recency_boost(self, published_at) -> float:
+        if not published_at:
+            return 0.0
+        if isinstance(published_at, str):
+            try:
+                published_at = datetime.fromisoformat(published_at)
+            except ValueError:
+                return 0.0
+        if published_at.tzinfo is None:
+            published_at = published_at.replace(tzinfo=timezone.utc)
+
+        age_hours = max(
+            0.0,
+            (datetime.now(timezone.utc) - published_at.astimezone(timezone.utc)).total_seconds()
+            / 3600,
+        )
+        window_hours = max(1.0, config.app.fetch_interval_minutes / 60.0)
+        return max(0.0, 1.0 - (age_hours / window_hours))
+
+    # ── duplicate-topic suppression ───────────────────────────────
+
+    @classmethod
+    def _suppress_duplicate_topics(cls, articles: list[dict]) -> list[dict]:
+        """
+        Remove near-duplicate articles from a sorted list by comparing
+        title word overlap.  Keeps the higher-ranked article.
+        """
+        if not articles:
+            return []
+
+        kept: list[dict] = [articles[0]]
+        for article in articles[1:]:
+            title_a = (article.get("title") or "").lower()
+            is_dup = False
+            for kept_article in kept:
+                title_b = (kept_article.get("title") or "").lower()
+                if cls._title_similarity(title_a, title_b) >= cls.TOPIC_SIMILARITY_THRESHOLD:
+                    is_dup = True
+                    break
+            if not is_dup:
+                kept.append(article)
+        return kept
+
+    @staticmethod
+    def _title_similarity(title_a: str, title_b: str) -> float:
+        """
+        Jaccard-like similarity based on word overlap.
+        Handles short titles sensibly.
+        """
+        words_a = {w for w in title_a.split() if len(w) > 2}
+        words_b = {w for w in title_b.split() if len(w) > 2}
+        if not words_a or not words_b:
+            return 0.0
+        intersection = words_a & words_b
+        # use the smaller set as denominator so short titles can still match
+        denominator = min(len(words_a), len(words_b))
+        return len(intersection) / denominator if denominator else 0.0

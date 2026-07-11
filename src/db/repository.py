@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from src.db.models import Article, Digest, DigestArticle, Source
+from src.db.models import Article, Digest, DigestArticle, NotificationAttempt, Source
 
 
 class SourceRepository:
@@ -16,6 +16,9 @@ class SourceRepository:
         url: str,
         categories: list[str],
         enabled: bool = True,
+        freshness_hours: Optional[float] = None,
+        trust_weight: float = 1.0,
+        require_published_date: Optional[bool] = None,
     ) -> Source:
         """Create or update a source by URL."""
         source = await Source.find_one({"url": url})
@@ -24,6 +27,9 @@ class SourceRepository:
             source.source_type = source_type
             source.categories = categories
             source.enabled = enabled
+            source.freshness_hours = freshness_hours
+            source.trust_weight = trust_weight
+            source.require_published_date = require_published_date
             await source.save()
         else:
             source = Source(
@@ -32,9 +38,73 @@ class SourceRepository:
                 url=url,
                 categories=categories,
                 enabled=enabled,
+                freshness_hours=freshness_hours,
+                trust_weight=trust_weight,
+                require_published_date=require_published_date,
             )
             await source.insert()
         return source
+
+    async def record_fetch_result(
+        self,
+        source_id: str,
+        item_count: int,
+        error: Optional[str] = None,
+    ) -> None:
+        """Record the result of a source fetch for health reporting."""
+        source = await Source.get(source_id)
+        if not source:
+            return
+        now = datetime.now(timezone.utc)
+        source.last_fetch_at = now
+        source.last_item_count = item_count
+        source.total_fetches = (source.total_fetches or 0) + 1
+
+        if error:
+            source.last_error = error[:1000]
+            source.consecutive_failures = (source.consecutive_failures or 0) + 1
+        else:
+            source.last_success_at = now
+            source.last_error = None
+            source.consecutive_failures = 0
+            source.total_successes = (source.total_successes or 0) + 1
+            source.total_items_fetched = (source.total_items_fetched or 0) + item_count
+            # Update running average
+            if source.total_successes > 0:
+                source.avg_item_count = source.total_items_fetched / source.total_successes
+
+        # Determine health status
+        if source.consecutive_failures >= 5:
+            source.health_status = "unhealthy"
+        elif source.consecutive_failures >= 2:
+            source.health_status = "degraded"
+        elif source.total_successes > 0:
+            source.health_status = "healthy"
+        else:
+            source.health_status = "unknown"
+
+        await source.save()
+
+    async def get_healthy_sources(self) -> list[Source]:
+        """Get enabled sources that are not unhealthy."""
+        return await Source.find(
+            {"enabled": True, "health_status": {"$ne": "unhealthy"}}
+        ).to_list()
+
+    async def get_unhealthy_sources(self) -> list[Source]:
+        """Get sources that are unhealthy."""
+        return await Source.find(
+            {"health_status": "unhealthy"}
+        ).to_list()
+
+    async def reset_source_health(self, source_id: str) -> None:
+        """Reset health tracking for a source."""
+        source = await Source.get(source_id)
+        if not source:
+            return
+        source.consecutive_failures = 0
+        source.health_status = "unknown"
+        await source.save()
 
     async def get_enabled_sources(self) -> list[Source]:
         """Get all enabled sources."""
@@ -102,7 +172,10 @@ class ArticleRepository:
         return article
 
     async def get_undigested_articles(
-        self, hours: Optional[int] = None, top_n: int = 10
+        self,
+        hours: Optional[int] = None,
+        top_n: int = 10,
+        require_published_date: bool = True,
     ) -> list[Article]:
         """Get articles that haven't been digested yet, ordered by relevance."""
         filter_dict: dict = {
@@ -113,6 +186,10 @@ class ArticleRepository:
         if hours:
             cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
             filter_dict["fetched_at"] = {"$gte": cutoff}
+            if require_published_date:
+                filter_dict["published_at"] = {"$gte": cutoff}
+        elif require_published_date:
+            filter_dict["published_at"] = {"$ne": None}
 
         return (
             await Article.find(filter_dict)
@@ -206,6 +283,25 @@ class DigestRepository:
                 digest.sent_via = (digest.sent_via or []) + [channel]
             digest.sent_at = datetime.now(timezone.utc)
             await digest.save()
+
+    async def record_notification_attempt(
+        self,
+        digest_id: str,
+        channel: str,
+        success: bool,
+        error: Optional[str] = None,
+    ) -> None:
+        """Record a digest notification attempt."""
+        digest = await Digest.get(digest_id)
+        if not digest:
+            return
+        attempt = NotificationAttempt(
+            digest=digest,
+            channel=channel,
+            success=success,
+            error=error[:1000] if error else None,
+        )
+        await attempt.insert()
 
     async def get_recent_digests(self, limit: int = 10) -> list[Digest]:
         """Get the most recent digests."""

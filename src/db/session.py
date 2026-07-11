@@ -4,7 +4,7 @@ from beanie import init_beanie
 from motor.motor_asyncio import AsyncIOMotorClient
 
 from src.config import config
-from src.db.models import Article, Digest, DigestArticle, Source
+from src.db.models import Article, Digest, DigestArticle, NotificationAttempt, Source
 
 client: AsyncIOMotorClient | None = None
 
@@ -22,6 +22,7 @@ async def init_db() -> None:
             Article,
             Digest,
             DigestArticle,
+            NotificationAttempt,
         ],
     )
 

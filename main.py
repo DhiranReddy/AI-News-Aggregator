@@ -3,6 +3,7 @@
 Usage:
     python main.py                          # Start the scheduler (runs periodically)
     python main.py --once                   # Run the pipeline once immediately
+    python main.py --preview                # Preview digests without sending
     python main.py --init-db                # Initialize the database tables
     python main.py --api                    # Start the REST API server
     python main.py --list-sources           # List configured sources and exit
@@ -51,6 +52,30 @@ def _print_sources() -> None:
         print()
 
 
+def _print_digest_preview(digests: list[dict]) -> None:
+    """Print a compact preview of generated digests."""
+    if not digests:
+        print("\nNo fresh digest candidates found.")
+        return
+
+    print(f"\nPreview Digests ({len(digests)})")
+    print("=" * 72)
+    for digest in digests:
+        print(f"\n{digest.get('title', 'Untitled Digest')}")
+        summary = digest.get("summary")
+        if summary:
+            print(summary)
+        print("-" * 72)
+        for article in digest.get("articles", []):
+            print(f"- {article.get('title', 'No title')}")
+            print(f"  Source: {article.get('source_name', 'Unknown')}")
+            print(f"  URL: {article.get('url', '')}")
+            article_summary = article.get("ai_summary")
+            if article_summary:
+                print(f"  Summary: {article_summary[:500]}")
+            print()
+
+
 async def _run_api_server() -> None:
     """Start the FastAPI REST API server."""
     from uvicorn import Config, Server
@@ -79,6 +104,11 @@ async def main() -> None:
         "--once",
         action="store_true",
         help="Run the pipeline once immediately and exit.",
+    )
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Run the pipeline and preview digests without sending notifications.",
     )
     parser.add_argument(
         "--init-db",
@@ -110,6 +140,19 @@ async def main() -> None:
 
     if args.api:
         await _run_api_server()
+        return
+
+    if args.preview:
+        from src.pipeline import NewsPipeline
+
+        logger.info("Running pipeline preview...")
+        await mongo_init_db()
+        try:
+            pipeline = NewsPipeline()
+            digests = await pipeline.preview()
+            _print_digest_preview(digests)
+        finally:
+            await close_db()
         return
 
     if args.once:

@@ -39,6 +39,9 @@ def _validate_sources(sources: object) -> None:
         source_type = source.get("type")
         url = source.get("url")
         categories = source.get("categories", [])
+        freshness_hours = source.get("freshness_hours")
+        trust_weight = source.get("trust_weight", 1.0)
+        require_published_date = source.get("require_published_date")
 
         if not isinstance(name, str) or not name.strip():
             raise ValueError(f"sources[{index}].name must be a non-empty string")
@@ -49,6 +52,16 @@ def _validate_sources(sources: object) -> None:
             raise ValueError(f"sources[{index}].url must be an http(s) URL")
         if not isinstance(categories, list) or not all(isinstance(c, str) for c in categories):
             raise ValueError(f"sources[{index}].categories must be a list of strings")
+        if freshness_hours is not None and not isinstance(freshness_hours, int | float):
+            raise ValueError(f"sources[{index}].freshness_hours must be a number")
+        if freshness_hours is not None and freshness_hours <= 0:
+            raise ValueError(f"sources[{index}].freshness_hours must be greater than zero")
+        if not isinstance(trust_weight, int | float):
+            raise ValueError(f"sources[{index}].trust_weight must be a number")
+        if trust_weight <= 0:
+            raise ValueError(f"sources[{index}].trust_weight must be greater than zero")
+        if require_published_date is not None and not isinstance(require_published_date, bool):
+            raise ValueError(f"sources[{index}].require_published_date must be a boolean")
 
 
 def _validate_interests(interests: object) -> None:

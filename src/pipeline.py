@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from src.aggregator.engine import AggregationEngine
 from src.config import config
 from src.db.repository import ArticleRepository, DigestRepository, SourceRepository
+from src.fetchers.article_extractor import ArticleExtractor
 from src.fetchers.factory import create_fetcher
 from src.notifiers.factory import get_configured_notifiers
 from src.sources_loader import get_enabled_sources
@@ -18,12 +19,14 @@ logger = logging.getLogger(__name__)
 class NewsPipeline:
     """End-to-end pipeline: Fetch → Summarize → Aggregate → Notify."""
 
-    def __init__(self):
+    def __init__(self, use_extraction: bool = True):
         self.summarizer = create_summarizer()
         self.aggregator = AggregationEngine()
         self.notifiers = get_configured_notifiers()
         self.fetch_semaphore = asyncio.Semaphore(max(1, config.app.max_fetch_concurrency))
         self.summary_semaphore = asyncio.Semaphore(max(1, config.app.max_summary_concurrency))
+        # Article content extractor (trafilatura) – enabled by default
+        self.extractor = ArticleExtractor() if use_extraction else None
         # Load blocklisted keywords
         self.blocked_keywords = self._load_blocked_keywords()
 
@@ -62,11 +65,21 @@ class NewsPipeline:
             await self._sync_sources()
             articles = await self._fetch_all()
             await self._summarize_all(articles)
-            await self._aggregate_and_notify()
+            await self._aggregate_and_notify(send_notifications=True)
             logger.info("Pipeline cycle completed successfully")
         except Exception as e:
             logger.exception("Pipeline cycle failed: %s", e)
             raise
+
+    async def preview(self) -> list[dict]:
+        """Run the fetch/summarize/aggregate flow without sending or marking digested."""
+        logger.info("Starting news pipeline preview...")
+        await self._sync_sources()
+        articles = await self._fetch_all()
+        await self._summarize_all(articles)
+        digest_data = await self._aggregate_and_notify(send_notifications=False)
+        logger.info("Pipeline preview completed with %d digests", len(digest_data))
+        return digest_data
 
     async def _sync_sources(self) -> None:
         """Sync source configurations from YAML to database."""
@@ -80,15 +93,23 @@ class NewsPipeline:
                 url=src["url"],
                 categories=src.get("categories", []),
                 enabled=src.get("enabled", True),
+                freshness_hours=src.get("freshness_hours"),
+                trust_weight=float(src.get("trust_weight", 1.0)),
+                require_published_date=src.get("require_published_date"),
             )
 
         logger.info("Synced %d sources to database", len(sources))
 
     async def _fetch_all(self) -> list[dict]:
-        """Fetch articles from all enabled sources."""
+        """Fetch articles from all enabled and healthy sources."""
         repo = SourceRepository()
         article_repo = ArticleRepository()
-        sources = await repo.get_enabled_sources()
+        # Only fetch from healthy sources (skip unhealthy ones)
+        sources = await repo.get_healthy_sources()
+
+        if not sources:
+            logger.info("No healthy sources to fetch from")
+            return []
 
         all_articles: list[dict] = []
         fetch_tasks = []
@@ -124,18 +145,25 @@ class NewsPipeline:
             items = await fetcher.fetch()
         except Exception as e:
             logger.error("Failed to fetch from '%s': %s", source.name, e)
+            await SourceRepository().record_fetch_result(str(source.id), item_count=0, error=str(e))
             return []
 
-        # Only keep articles published within the fetch interval window
-        interval_hours = config.app.fetch_interval_minutes / 60.0
+        # Determine the freshness cutoff using published_at
+        interval_hours = source.freshness_hours or (config.app.fetch_interval_minutes / 60.0)
         cutoff = datetime.now(timezone.utc) - timedelta(hours=interval_hours)
+        require_published_date = (
+            source.require_published_date
+            if source.require_published_date is not None
+            else config.app.require_published_date
+        )
 
         stored_articles = []
         for item in items:
             try:
-                # Keep digests fresh: skip old articles, and optionally skip undated items.
+                # ── Freshness via published_at ──────────────────────
+                # Skip articles that are too old based on their published date.
                 if item.published_at is None:
-                    if config.app.require_published_date:
+                    if require_published_date:
                         logger.debug("Skipped undated article: %s", item.title)
                         continue
                 elif item.published_at < cutoff:
@@ -145,6 +173,14 @@ class NewsPipeline:
                 if self._is_blocked(item.title, item.content or ""):
                     logger.debug("Skipped blocked article: %s", item.title)
                     continue
+
+                # ── Full-content extraction ─────────────────────────
+                content = item.content
+                if not content and self.extractor:
+                    extracted = await self.extractor.extract(item.url)
+                    if extracted:
+                        content = extracted
+                        logger.debug("Extracted full content for: %s", item.title)
 
                 # Dedup check
                 dup = await article_repo.get_duplicate(
@@ -159,7 +195,7 @@ class NewsPipeline:
                     source_id=str(source.id),
                     title=item.title,
                     url=item.url,
-                    content=item.content,
+                    content=content,
                     summary=item.summary,
                     author=item.author,
                     published_at=item.published_at,
@@ -174,6 +210,8 @@ class NewsPipeline:
                         "content": article.content,
                         "summary": article.summary,
                         "source_name": source.name,
+                        "source_categories": source.categories,
+                        "source_trust_weight": source.trust_weight,
                         "published_at": article.published_at,
                     }
                 )
@@ -181,6 +219,11 @@ class NewsPipeline:
                 logger.warning("Failed to store article '%s': %s", item.title, e)
                 continue
 
+        await SourceRepository().record_fetch_result(
+            str(source.id),
+            item_count=len(stored_articles),
+            error=None,
+        )
         return stored_articles
 
     async def _summarize_all(self, articles: list[dict]) -> None:
@@ -224,11 +267,11 @@ class NewsPipeline:
             logger.warning("Failed to summarize '%s': %s", article.get("title", ""), e)
             return False
 
-    async def _aggregate_and_notify(self) -> None:
+    async def _aggregate_and_notify(self, send_notifications: bool = True) -> list[dict]:
         """Group articles by interests, create digests, and send notifications."""
-        if not self.notifiers:
+        if send_notifications and not self.notifiers:
             logger.info("No notifiers configured, skipping notification step")
-            return
+            return []
 
         article_repo = ArticleRepository()
         digest_repo = DigestRepository()
@@ -238,16 +281,18 @@ class NewsPipeline:
         articles = await article_repo.get_undigested_articles(
             hours=int(interval_hours) + 1,  # Add 1h buffer
             top_n=config.app.top_n_articles * 5,  # Fetch more for better grouping
+            require_published_date=config.app.require_published_date,
         )
 
         if not articles:
             logger.info("No undigested articles to aggregate")
-            return
+            return []
 
         # Convert to dict format for the aggregation engine
         article_dicts = []
         for a in articles:
             # Fetch the source link to get the name
+            source = None
             source_name = "Unknown"
             if a.source:
                 try:
@@ -265,6 +310,8 @@ class NewsPipeline:
                     "ai_categories": a.ai_categories,
                     "relevance_score": a.relevance_score,
                     "source_name": source_name,
+                    "source_categories": source.categories if source else [],
+                    "source_trust_weight": source.trust_weight if source else 1.0,
                     "author": a.author,
                     "published_at": a.published_at,
                     "image_url": a.image_url,
@@ -276,7 +323,7 @@ class NewsPipeline:
 
         if not grouped:
             logger.info("No articles matched any user interests")
-            return
+            return []
 
         # Build digest data
         digest_data_list = self.aggregator.build_digest_data(
@@ -294,7 +341,9 @@ class NewsPipeline:
                 )
                 digest_data["summary"] = digest_summary
 
-            # Create digest in database
+            if not send_notifications:
+                continue
+
             digest = await digest_repo.create_digest(
                 title=digest_data["title"],
                 summary=digest_data["summary"],
@@ -302,14 +351,21 @@ class NewsPipeline:
                 article_ids=digest_data["article_ids"],
             )
 
-            # Send via each configured notifier
+            sent_any = False
             for notifier in self.notifiers:
                 success = await notifier.send_digest(digest_data)
+                channel = type(notifier).__name__.replace("Notifier", "").lower()
+                await digest_repo.record_notification_attempt(
+                    str(digest.id),
+                    channel,
+                    success=success,
+                )
                 if success:
-                    channel = type(notifier).__name__.replace("Notifier", "").lower()
+                    sent_any = True
                     await digest_repo.mark_sent(str(digest.id), channel)
 
-            all_article_ids.update(digest_data["article_ids"])
+            if sent_any:
+                all_article_ids.update(digest_data["article_ids"])
 
         # Mark articles as digested
         if all_article_ids:
@@ -321,3 +377,4 @@ class NewsPipeline:
             len(all_article_ids),
             len(self.notifiers),
         )
+        return digest_data_list

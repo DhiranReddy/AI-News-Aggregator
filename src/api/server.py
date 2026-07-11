@@ -28,6 +28,13 @@ class SourceResponse(BaseModel):
     url: str
     categories: list[str]
     enabled: bool
+    freshness_hours: Optional[float] = None
+    trust_weight: float = 1.0
+    require_published_date: Optional[bool] = None
+    last_fetch_at: Optional[str] = None
+    last_success_at: Optional[str] = None
+    last_error: Optional[str] = None
+    last_item_count: int = 0
     created_at: Optional[str] = None
 
     class Config:
@@ -40,6 +47,9 @@ class SourceCreate(BaseModel):
     url: str
     categories: list[str] = []
     enabled: bool = True
+    freshness_hours: Optional[float] = None
+    trust_weight: float = 1.0
+    require_published_date: Optional[bool] = None
 
 
 class ArticleResponse(BaseModel):
@@ -89,6 +99,15 @@ class InterestResponse(BaseModel):
 class NotifierStatus(BaseModel):
     name: str
     configured: bool
+
+
+class NotificationAttemptResponse(BaseModel):
+    id: str
+    digest_id: str
+    channel: str
+    success: bool
+    error: Optional[str] = None
+    attempted_at: Optional[str] = None
 
 
 class HealthResponse(BaseModel):
@@ -239,6 +258,9 @@ async def create_source(source: SourceCreate):
         url=source.url,
         categories=source.categories,
         enabled=source.enabled,
+        freshness_hours=source.freshness_hours,
+        trust_weight=source.trust_weight,
+        require_published_date=source.require_published_date,
     )
     return result
 
@@ -256,6 +278,9 @@ async def update_source(source_id: str, source: SourceCreate):
         url=source.url,
         categories=source.categories,
         enabled=source.enabled,
+        freshness_hours=source.freshness_hours,
+        trust_weight=source.trust_weight,
+        require_published_date=source.require_published_date,
     )
     return result
 
@@ -455,6 +480,13 @@ async def trigger_pipeline():
     )
 
 
+@app.post("/api/v1/pipeline/preview", response_model=list[dict], tags=["Pipeline"])
+async def preview_pipeline():
+    """Run the pipeline without sending notifications or marking articles digested."""
+    pipeline = NewsPipeline()
+    return await pipeline.preview()
+
+
 # --- Notifiers ---
 
 
@@ -468,6 +500,32 @@ async def list_notifiers():
         )
         for n in get_configured_notifiers()
     ]
+
+
+@app.get(
+    "/api/v1/notification-attempts",
+    response_model=list[NotificationAttemptResponse],
+    tags=["Notifiers"],
+)
+async def list_notification_attempts(limit: int = Query(50, ge=1, le=200)):
+    """List recent notification delivery attempts."""
+    from src.db.models import NotificationAttempt
+
+    attempts = await NotificationAttempt.find().sort(-NotificationAttempt.attempted_at).limit(limit).to_list()
+    result = []
+    for attempt in attempts:
+        digest = await _fetch_linked_document(attempt.digest)
+        result.append(
+            NotificationAttemptResponse(
+                id=str(attempt.id),
+                digest_id=str(digest.id) if digest else "",
+                channel=attempt.channel,
+                success=attempt.success,
+                error=attempt.error,
+                attempted_at=str(attempt.attempted_at) if attempt.attempted_at else None,
+            )
+        )
+    return result
 
 
 # --- Config YAML Reload ---
@@ -486,6 +544,9 @@ async def reload_sources():
             url=src["url"],
             categories=src.get("categories", []),
             enabled=src.get("enabled", True),
+            freshness_hours=src.get("freshness_hours"),
+            trust_weight=float(src.get("trust_weight", 1.0)),
+            require_published_date=src.get("require_published_date"),
         )
         count += 1
     return {"message": f"Reloaded {count} sources from config", "count": count}

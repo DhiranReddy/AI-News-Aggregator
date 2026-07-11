@@ -19,6 +19,20 @@ class Source(Document):
     url: str = Field(unique=True)
     categories: list[str] = []
     enabled: bool = True
+    freshness_hours: Optional[float] = None
+    trust_weight: float = 1.0
+    require_published_date: Optional[bool] = None
+    last_fetch_at: Optional[datetime] = None
+    last_success_at: Optional[datetime] = None
+    last_error: Optional[str] = None
+    last_item_count: int = 0
+    # Health tracking fields
+    consecutive_failures: int = 0
+    total_fetches: int = 0
+    total_successes: int = 0
+    total_items_fetched: int = 0
+    avg_item_count: float = 0.0
+    health_status: str = "unknown"  # healthy, degraded, unhealthy
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -113,3 +127,25 @@ class DigestArticle(Document):
 
     def __repr__(self) -> str:
         return f"<DigestArticle digest={self.digest} article={self.article}>"
+
+
+class NotificationAttempt(Document):
+    """Delivery attempt for a digest notification channel."""
+
+    digest: Link[Digest]
+    channel: str = Field(max_length=50)
+    success: bool = False
+    error: Optional[str] = None
+    attempted_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "notification_attempts"
+        use_state_management = True
+        indexes = [
+            "channel",
+            "success",
+            "attempted_at",
+        ]
+
+    def __repr__(self) -> str:
+        return f"<NotificationAttempt {self.channel} success={self.success}>"
