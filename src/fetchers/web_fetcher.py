@@ -7,6 +7,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from src.fetchers.base import BaseFetcher, FetchedItem
+from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +15,7 @@ logger = logging.getLogger(__name__)
 class WebFetcher(BaseFetcher):
     """Fetch content from websites by scraping with BeautifulSoup."""
 
+    @async_retry(max_attempts=3, min_wait=2.0, max_wait=20.0)
     async def fetch(self) -> list[FetchedItem]:
         """Fetch the webpage, extract article links, and return normalized items."""
         try:
@@ -29,6 +31,12 @@ class WebFetcher(BaseFetcher):
                     },
                 )
                 response.raise_for_status()
+        except httpx.TimeoutException:
+            logger.error("Timeout fetching web source %s", self.source_url)
+            return []
+        except httpx.HTTPStatusError as e:
+            logger.error("HTTP error fetching web source %s: %s", self.source_url, e)
+            return []
         except Exception as e:
             logger.error("Failed to fetch web source %s: %s", self.source_url, e)
             return []

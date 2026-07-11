@@ -3,10 +3,12 @@
 Usage:
     python main.py                          # Start the scheduler (runs periodically)
     python main.py --once                   # Run the pipeline once immediately
+    python main.py --dry-run                # Fetch only, no summarization or notifications
     python main.py --preview                # Preview digests without sending
     python main.py --init-db                # Initialize the database tables
     python main.py --api                    # Start the REST API server
     python main.py --list-sources           # List configured sources and exit
+    python main.py --version                # Show version and exit
 """
 
 import argparse
@@ -27,6 +29,9 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+# Version
+__version__ = "0.1.0"
 
 
 def _print_sources() -> None:
@@ -125,8 +130,22 @@ async def main() -> None:
         action="store_true",
         help="List configured sources and exit.",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Fetch articles only without summarization or notifications.",
+    )
+    parser.add_argument(
+        "--version",
+        action="store_true",
+        help="Show version and exit.",
+    )
 
     args = parser.parse_args()
+
+    if args.version:
+        print(f"AI News Aggregator v{__version__}")
+        return
 
     if args.list_sources:
         _print_sources()
@@ -140,6 +159,23 @@ async def main() -> None:
 
     if args.api:
         await _run_api_server()
+        return
+
+    if args.dry_run:
+        from src.pipeline import NewsPipeline
+
+        logger.info("Running pipeline dry run (fetch only)...")
+        await mongo_init_db()
+        try:
+            pipeline = NewsPipeline()
+            await pipeline._sync_sources()
+            articles = await pipeline._fetch_all()
+            print(f"\n📰 Fetched {len(articles)} articles (dry run, no summarization)")
+            for a in articles:
+                print(f"  - [{a.get('source_name', '?')}] {a.get('title', 'No title')}")
+            print()
+        finally:
+            await close_db()
         return
 
     if args.preview:

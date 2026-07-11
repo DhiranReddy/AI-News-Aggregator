@@ -7,6 +7,7 @@ from typing import Optional
 from openai import AsyncOpenAI
 
 from src.config import config
+from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
@@ -68,28 +69,7 @@ class LLMSummarizer:
         )
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a news analysis AI. "
-                            "Analyze articles and return structured JSON. "
-                            "Summaries must be factual and based only on the provided article text."
-                        ),
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                temperature=0.3,
-                max_tokens=500,
-                response_format={"type": "json_object"},
-            )
-
-            result_text = response.choices[0].message.content
-            if not result_text:
-                raise ValueError("Empty response from LLM")
-
+            result_text = await self._call_llm(prompt)
             result = json.loads(result_text)
             return {
                 "ai_summary": result.get("summary", summary or title),
@@ -104,6 +84,48 @@ class LLMSummarizer:
                 "ai_categories": [],
                 "relevance_score": 0.5,
             }
+
+    @async_retry(max_attempts=3, min_wait=2.0, max_wait=15.0)
+    async def _call_llm(self, prompt: str, max_tokens: int = 500) -> str:
+        """Make an LLM API call with retry logic."""
+        response = await self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a news analysis AI. "
+                        "Analyze articles and return structured JSON. "
+                        "Summaries must be factual and based only on the provided article text."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.3,
+            max_tokens=max_tokens,
+            response_format={"type": "json_object"},
+        )
+        result_text = response.choices[0].message.content
+        if not result_text:
+            raise ValueError("Empty response from LLM")
+        return result_text
+
+    @async_retry(max_attempts=3, min_wait=2.0, max_wait=15.0)
+    async def _call_llm_text(self, prompt: str, max_tokens: int = 300) -> str:
+        """Make an LLM API call returning plain text."""
+        response = await self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You summarize news trends concisely.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.3,
+            max_tokens=max_tokens,
+        )
+        return response.choices[0].message.content or ""
 
     async def generate_digest_summary(self, articles: list[dict], category: str) -> str:
         """
@@ -131,20 +153,7 @@ class LLMSummarizer:
         )
 
         try:
-            response = await self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You summarize news trends concisely.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                temperature=0.3,
-                max_tokens=300,
-            )
-            return response.choices[0].message.content or ""
-
+            return await self._call_llm_text(prompt)
         except Exception as e:
             logger.error("Digest summary generation failed: %s", e)
             return f"Top {len(articles)} articles in {category}."
