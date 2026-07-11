@@ -6,6 +6,8 @@ from typing import Optional
 import httpx
 import trafilatura
 
+from src.retry import async_retry
+
 logger = logging.getLogger(__name__)
 
 
@@ -15,6 +17,7 @@ class ArticleExtractor:
     def __init__(self, timeout: float = 15.0):
         self.timeout = timeout
 
+    @async_retry(max_attempts=2, min_wait=1.0, max_wait=10.0)
     async def extract(self, url: str) -> Optional[str]:
         """
         Download and extract the main article content from a URL.
@@ -38,6 +41,12 @@ class ArticleExtractor:
                 )
                 response.raise_for_status()
                 html = response.text
+        except httpx.TimeoutException:
+            logger.debug("Timeout downloading %s for extraction", url)
+            return None
+        except httpx.HTTPStatusError as e:
+            logger.debug("HTTP error downloading %s for extraction: %s", url, e)
+            return None
         except Exception as e:
             logger.debug("Failed to download %s for extraction: %s", url, e)
             return None

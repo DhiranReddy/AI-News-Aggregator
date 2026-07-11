@@ -208,12 +208,12 @@ class ArticleRepository:
         )
 
     async def mark_as_digested(self, article_ids: list[str]) -> None:
-        """Mark articles as digested."""
-        for article_id in article_ids:
-            article = await Article.get(article_id)
-            if article:
-                article.is_digested = True
-                await article.save()
+        """Mark articles as digested using bulk update."""
+        if not article_ids:
+            return
+        await Article.find({"_id": {"$in": article_ids}}).update(
+            {"$set": {"is_digested": True}}
+        )
 
     async def get_duplicate(
         self, title: str, url: str, window_hours: int = 48
@@ -263,12 +263,18 @@ class DigestRepository:
             summary=summary,
             category=category,
             article_count=len(article_ids) if article_ids else 0,
+            article_ids=article_ids or [],
         )
         await digest.insert()
 
         if article_ids:
+            # Bulk fetch articles
+            articles = await Article.find(
+                {"_id": {"$in": article_ids}}
+            ).to_list()
+            article_map = {str(a.id): a for a in articles}
             for i, article_id in enumerate(article_ids):
-                article = await Article.get(article_id)
+                article = article_map.get(article_id)
                 if article:
                     da = DigestArticle(digest=digest, article=article, position=i)
                     await da.insert()

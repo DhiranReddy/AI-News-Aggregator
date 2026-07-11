@@ -9,6 +9,7 @@ import httpx
 from dateutil import parser as date_parser
 
 from src.fetchers.base import BaseFetcher, FetchedItem
+from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 class RSSFetcher(BaseFetcher):
     """Fetch content from RSS/Atom feeds."""
 
+    @async_retry(max_attempts=3, min_wait=2.0, max_wait=20.0)
     async def fetch(self) -> list[FetchedItem]:
         """Parse the RSS feed and return normalized items."""
         try:
@@ -31,6 +33,12 @@ class RSSFetcher(BaseFetcher):
                 )
                 response.raise_for_status()
             feed = feedparser.parse(response.content)
+        except httpx.TimeoutException:
+            logger.error("Timeout fetching RSS feed %s", self.source_url)
+            return []
+        except httpx.HTTPStatusError as e:
+            logger.error("HTTP error fetching RSS feed %s: %s", self.source_url, e)
+            return []
         except Exception as e:
             logger.error("Failed to parse RSS feed %s: %s", self.source_url, e)
             return []

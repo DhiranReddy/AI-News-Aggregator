@@ -98,9 +98,22 @@ class Digest(Document):
     summary: Optional[str] = None
     category: Optional[str] = None
     article_count: int = 0
+    article_ids: list[str] = []  # Direct article ID references for quick lookups
     sent_via: list[str] = []  # email, telegram, discord, slack
     created_at: datetime = Field(default_factory=utcnow)
     sent_at: Optional[datetime] = None
+
+    async def get_articles(self) -> list["Article"]:
+        """Fetch all articles linked to this digest."""
+        from src.db.models import DigestArticle
+
+        das = await DigestArticle.find({"digest.$id": self.id}).to_list()
+        articles = []
+        for da in das:
+            article = await da.article.fetch()
+            if article:
+                articles.append(article)
+        return articles
 
     class Settings:
         name = "digests"

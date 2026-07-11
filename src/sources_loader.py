@@ -1,16 +1,21 @@
 """Load source configurations from YAML file."""
 
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 import yaml
 
 from src.config import config
 
-SUPPORTED_SOURCE_TYPES = {"rss", "youtube", "web"}
+SUPPORTED_SOURCE_TYPES: set[str] = {"rss", "youtube", "web"}
+
+# Type aliases for source and interest configs
+SourceConfig = dict[str, Any]
+InterestConfig = dict[str, Any]
 
 
-def load_sources() -> dict:
+def load_sources() -> dict[str, Any]:
     """Load sources and user interests from the YAML config file."""
     sources_path = Path(config.app.sources_file)
     if not sources_path.exists():
@@ -35,13 +40,13 @@ def _validate_sources(sources: object) -> None:
         if not isinstance(source, dict):
             raise ValueError(f"sources[{index}] must be a mapping")
 
-        name = source.get("name")
-        source_type = source.get("type")
-        url = source.get("url")
-        categories = source.get("categories", [])
-        freshness_hours = source.get("freshness_hours")
-        trust_weight = source.get("trust_weight", 1.0)
-        require_published_date = source.get("require_published_date")
+        name: object = source.get("name")
+        source_type: object = source.get("type")
+        url: object = source.get("url")
+        categories: object = source.get("categories", [])
+        freshness_hours: object = source.get("freshness_hours")
+        trust_weight: object = source.get("trust_weight", 1.0)
+        require_published_date: object = source.get("require_published_date")
 
         if not isinstance(name, str) or not name.strip():
             raise ValueError(f"sources[{index}].name must be a non-empty string")
@@ -72,8 +77,8 @@ def _validate_interests(interests: object) -> None:
         if not isinstance(interest, dict):
             raise ValueError(f"user_interests[{index}] must be a mapping")
 
-        name = interest.get("name")
-        keywords = interest.get("keywords", [])
+        name: object = interest.get("name")
+        keywords: object = interest.get("keywords", [])
 
         if not isinstance(name, str) or not name.strip():
             raise ValueError(f"user_interests[{index}].name must be a non-empty string")
@@ -86,13 +91,13 @@ def _is_http_url(url: str) -> bool:
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
-def get_enabled_sources() -> list[dict]:
+def get_enabled_sources() -> list[SourceConfig]:
     """Get list of enabled source configurations."""
     data = load_sources()
     return [s for s in data.get("sources", []) if s.get("enabled", True)]
 
 
-def get_user_interests() -> list[dict]:
+def get_user_interests() -> list[InterestConfig]:
     """Get list of enabled user interests."""
     data = load_sources()
     return [i for i in data.get("user_interests", []) if i.get("enabled", True)]

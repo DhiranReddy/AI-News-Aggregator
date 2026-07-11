@@ -115,6 +115,32 @@ class HealthResponse(BaseModel):
     database: str
     sources_count: int
     notifiers: list[NotifierStatus]
+    unhealthy_sources: int = 0
+
+
+class SourceHealthResponse(BaseModel):
+    id: str
+    name: str
+    source_type: str
+    url: str
+    enabled: bool
+    health_status: str
+    consecutive_failures: int
+    total_fetches: int
+    total_successes: int
+    last_fetch_at: Optional[str] = None
+    last_success_at: Optional[str] = None
+    last_error: Optional[str] = None
+    last_item_count: int = 0
+    avg_item_count: float = 0.0
+
+
+class PaginatedResponse(BaseModel):
+    items: list[dict]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
 
 
 # --- Pipeline State ---
@@ -195,10 +221,12 @@ async def health_check():
     try:
         repo = SourceRepository()
         sources = await repo.list_sources()
+        unhealthy = [s for s in sources if s.health_status == "unhealthy"]
         db_ok = "connected"
     except Exception:
         db_ok = "disconnected"
         sources = []
+        unhealthy = []
 
     notifiers = [
         NotifierStatus(
@@ -213,7 +241,36 @@ async def health_check():
         database=db_ok,
         sources_count=len(sources),
         notifiers=notifiers,
+        unhealthy_sources=len(unhealthy),
     )
+
+
+@app.get("/api/v1/sources/health", response_model=list[SourceHealthResponse], tags=["Sources"])
+async def list_source_health():
+    """List health status for all sources."""
+    repo = SourceRepository()
+    sources = await repo.list_sources()
+    result = []
+    for s in sources:
+        result.append(
+            SourceHealthResponse(
+                id=str(s.id),
+                name=s.name,
+                source_type=s.source_type,
+                url=s.url,
+                enabled=s.enabled,
+                health_status=s.health_status or "unknown",
+                consecutive_failures=s.consecutive_failures or 0,
+                total_fetches=s.total_fetches or 0,
+                total_successes=s.total_successes or 0,
+                last_fetch_at=str(s.last_fetch_at) if s.last_fetch_at else None,
+                last_success_at=str(s.last_success_at) if s.last_success_at else None,
+                last_error=s.last_error[:500] if s.last_error else None,
+                last_item_count=s.last_item_count or 0,
+                avg_item_count=s.avg_item_count or 0.0,
+            )
+        )
+    return result
 
 
 @app.get("/api/v1/interests", response_model=list[InterestResponse], tags=["System"])
@@ -287,12 +344,18 @@ async def update_source(source_id: str, source: SourceCreate):
 
 @app.delete("/api/v1/sources/{source_id}", status_code=204, tags=["Sources"])
 async def delete_source(source_id: str):
-    """Delete a source and its articles."""
-    from src.db.models import Article, Source
+    """Delete a source and its articles (including junction records)."""
+    from src.db.models import Article, DigestArticle, Source
 
     source = await Source.get(source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
+
+    # Delete associated DigestArticle junction records
+    articles = await Article.find({"source.$id": source_id}).to_list()
+    article_ids = [str(a.id) for a in articles]
+    if article_ids:
+        await DigestArticle.find({"article.$id": {"$in": article_ids}}).delete()
 
     # Delete associated articles
     await Article.find({"source.$id": source_id}).delete()
@@ -303,31 +366,47 @@ async def delete_source(source_id: str):
 # --- Articles ---
 
 
-@app.get("/api/v1/articles", response_model=list[ArticleResponse], tags=["Articles"])
+@app.get("/api/v1/articles", response_model=PaginatedResponse, tags=["Articles"])
 async def list_articles(
     source_id: Optional[str] = Query(None, description="Filter by source ID"),
     category: Optional[str] = Query(None, description="Filter by AI category"),
-    limit: int = Query(20, ge=1, le=100, description="Number of articles to return"),
+    page: int = Query(1, ge=1, description="Page number"),
+    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     digested: Optional[bool] = Query(None, description="Filter by digested status"),
 ):
-    """List articles with optional filters."""
+    """List articles with optional filters and pagination."""
     from src.db.models import Article
 
     if category:
         repo = ArticleRepository()
-        articles = await repo.get_articles_by_category(category, limit=limit)
+        articles = await repo.get_articles_by_category(category, limit=page_size)
+        total = len(articles)
     else:
         filter_dict: dict = {}
         if source_id:
             filter_dict["source.$id"] = source_id
         if digested is not None:
             filter_dict["is_digested"] = digested
-        query = Article.find(filter_dict).sort(-Article.published_at).limit(limit)
+        total = await Article.find(filter_dict).count()
+        skip = (page - 1) * page_size
+        query = Article.find(filter_dict).sort(-Article.published_at).skip(skip).limit(page_size)
         articles = await query.to_list()
+
+    # Pre-fetch all source names in one batch to avoid N+1
+    source_ids = set()
+    for a in articles:
+        if a.source:
+            source_ids.add(str(a.source.id))
+    source_repo = SourceRepository()
+    source_names = {}
+    for sid in source_ids:
+        source = await source_repo.get_source_by_id(sid)
+        if source:
+            source_names[sid] = source.name
 
     result = []
     for a in articles:
-        source_name = await _article_source_name(a)
+        source_name = source_names.get(str(a.source.id), "Unknown") if a.source else "Unknown"
         result.append(
             ArticleResponse(
                 id=str(a.id),
@@ -343,7 +422,14 @@ async def list_articles(
                 image_url=a.image_url,
             )
         )
-    return result
+
+    return PaginatedResponse(
+        items=[r.model_dump() for r in result],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=max(1, (total + page_size - 1) // page_size),
+    )
 
 
 @app.get("/api/v1/articles/{article_id}", response_model=ArticleResponse, tags=["Articles"])
