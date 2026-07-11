@@ -33,6 +33,18 @@ def _get_csv(name: str) -> list[str]:
     return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
 
 
+def _get_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None or value == "":
+        return default
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "y", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "n", "off"}:
+        return False
+    raise ValueError(f"{name} must be a boolean, got {value!r}")
+
+
 @dataclass
 class DatabaseConfig:
     url: str = field(
@@ -111,12 +123,15 @@ class SlackConfig:
 @dataclass
 class AppConfig:
     fetch_interval_minutes: int = field(
-        default_factory=lambda: _get_int("FETCH_INTERVAL_MINUTES", 180)
+        default_factory=lambda: _get_int("FETCH_INTERVAL_MINUTES", 360)
     )
     top_n_articles: int = field(default_factory=lambda: _get_int("TOP_N_ARTICLES", 10))
     dedup_window_hours: int = field(default_factory=lambda: _get_int("DEDUP_WINDOW_HOURS", 48))
     min_relevance_score: float = field(
         default_factory=lambda: _get_float("MIN_RELEVANCE_SCORE", 0.3)
+    )
+    require_published_date: bool = field(
+        default_factory=lambda: _get_bool("REQUIRE_PUBLISHED_DATE", True)
     )
     max_fetch_concurrency: int = field(default_factory=lambda: _get_int("MAX_FETCH_CONCURRENCY", 5))
     max_summary_concurrency: int = field(

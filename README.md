@@ -28,6 +28,7 @@ sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
 - **AI summarization**: Uses Hugging Face, OpenAI, or NVIDIA NIM to summarize articles and assign categories
 - **Interest-based aggregation**: Matches articles to your predefined interests via keyword scoring
 - **Deduplication**: Prevents duplicate articles within a configurable time window
+- **Freshness filter**: By default, only includes articles with publish dates inside the latest fetch window
 - **Multi-channel delivery**: Email (HTML), Telegram, Discord (embeds), Slack (Block Kit)
 - **Scheduled execution**: Configurable polling interval via APScheduler
 - **Configurable sources**: All sources and interests defined in a YAML file
@@ -69,6 +70,8 @@ NVIDIA_API_KEY=nvapi-your-token-here
 NVIDIA_MODEL=meta/llama-3.3-70b-instruct
 
 # Pipeline controls
+FETCH_INTERVAL_MINUTES=360
+REQUIRE_PUBLISHED_DATE=true
 MAX_FETCH_CONCURRENCY=5
 MAX_SUMMARY_CONCURRENCY=3
 
@@ -112,7 +115,7 @@ python main.py --list-sources
 # Run pipeline once (test)
 python main.py --once
 
-# Start the scheduler (runs every FETCH_INTERVAL_MINUTES)
+# Start the scheduler (runs every 6 hours by default)
 python main.py
 ```
 

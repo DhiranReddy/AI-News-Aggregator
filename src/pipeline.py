@@ -133,8 +133,12 @@ class NewsPipeline:
         stored_articles = []
         for item in items:
             try:
-                # Skip articles older than the fetch interval
-                if item.published_at and item.published_at < cutoff:
+                # Keep digests fresh: skip old articles, and optionally skip undated items.
+                if item.published_at is None:
+                    if config.app.require_published_date:
+                        logger.debug("Skipped undated article: %s", item.title)
+                        continue
+                elif item.published_at < cutoff:
                     continue
 
                 # Skip articles matching blocked keywords

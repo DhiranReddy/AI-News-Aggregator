@@ -88,7 +88,7 @@ class TelegramNotifier(BaseNotifier):
                 f"   <i>{self._truncate(source, 120)}</i>",
             ]
             if ai_summary:
-                article_lines.append(f"   {self._truncate(ai_summary, 260)}")
+                article_lines.append(f"   {self._truncate(ai_summary, 900)}")
             article_lines.append("")
 
             current = self._append_or_split(current, "\n".join(article_lines), messages)

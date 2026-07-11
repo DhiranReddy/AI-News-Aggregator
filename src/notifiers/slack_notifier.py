@@ -77,7 +77,7 @@ class SlackNotifier(BaseNotifier):
                     "type": "section",
                     "text": {
                         "type": "mrkdwn",
-                        "text": f"*<{url}|{title}>*\n_{source}_\n{ai_summary[:300]}",
+                        "text": f"*<{url}|{title}>*\n_{source}_\n{ai_summary[:900]}",
                     },
                 }
             )

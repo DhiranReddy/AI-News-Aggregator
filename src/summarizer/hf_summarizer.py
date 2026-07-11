@@ -62,13 +62,15 @@ class HFSummarizer:
         )
         prompt = (
             "<s>[INST] Analyze the following news article and provide:\n"
-            "1. A concise 2-3 sentence summary\n"
+            "1. A factual 5-6 line summary that makes the article worth opening. "
+            "Use only facts from the article, no speculation, no hype, and no opinions. "
+            "Each line should be short and concrete.\n"
             f"2. Relevant categories from this list: {categories_list}\n"
             "3. A relevance score from 0.0 to 1.0 "
             "(how important/newsworthy is this?)\n\n"
             f"Article:\n{text_to_analyze}\n\n"
             "Respond ONLY with a JSON object in this exact format:\n"
-            '{"summary": "your summary here", '
+            '{"summary": "line 1\\nline 2\\nline 3\\nline 4\\nline 5", '
             '"categories": ["category1", "category2"], '
             '"relevance_score": 0.0}[/INST]'
         )
@@ -137,8 +139,8 @@ class HFSummarizer:
             f"Summarize the key themes and trends from these news "
             f'articles in the category "{category}":\n\n'
             f"{articles_text}\n\n"
-            f"Provide a brief 2-3 sentence overview of what's "
-            f"happening in this area right now.[/INST]"
+            "Provide a brief factual overview of what is happening in this area right now. "
+            "Only use facts visible in the article titles and sources.[/INST]"
         )
 
         try:

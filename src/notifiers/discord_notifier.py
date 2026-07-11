@@ -57,7 +57,7 @@ class DiscordNotifier(BaseNotifier):
             source = article.get("source_name", "Unknown")
             ai_summary = article.get("ai_summary", "")
 
-            field_value = f"[{source}]({url})\n{ai_summary[:200]}"
+            field_value = f"[{source}]({url})\n{ai_summary[:900]}"
             fields.append(
                 {
                     "name": f"{i}. {title[:100]}",
