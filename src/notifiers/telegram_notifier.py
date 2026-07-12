@@ -6,7 +6,7 @@ import logging
 import httpx
 
 from src.config import config
-from src.notifiers.base import BaseNotifier
+from src.notifiers.base import BaseNotifier, strip_html
 
 logger = logging.getLogger(__name__)
 
@@ -108,10 +108,10 @@ class TelegramNotifier(BaseNotifier):
         return block[: self.MAX_MESSAGE_LENGTH]
 
     def _escape(self, value: object) -> str:
-        return html.escape(str(value or ""), quote=False)
+        return html.escape(strip_html(value), quote=False)
 
     def _escape_url(self, value: object) -> str:
-        return html.escape(str(value or "#"), quote=True)
+        return html.escape(strip_html(value) or "#", quote=True)
 
     def _truncate(self, value: str, max_length: int) -> str:
         if len(value) <= max_length:

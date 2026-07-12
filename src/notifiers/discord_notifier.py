@@ -5,7 +5,7 @@ import logging
 import httpx
 
 from src.config import config
-from src.notifiers.base import BaseNotifier
+from src.notifiers.base import BaseNotifier, strip_html
 
 logger = logging.getLogger(__name__)
 
@@ -44,18 +44,18 @@ class DiscordNotifier(BaseNotifier):
 
     def _build_embed(self, digest_data: dict) -> dict:
         """Build a Discord embed from digest data."""
-        category = digest_data.get("category", "News")
-        summary = digest_data.get("summary", "")
+        category = strip_html(digest_data.get("category", "News"))
+        summary = strip_html(digest_data.get("summary", ""))
         articles = digest_data.get("articles", [])
 
         description = summary[:2000] if summary else ""
 
         fields = []
         for i, article in enumerate(articles[:5], 1):  # Max 5 articles for Discord embed limits
-            title = article.get("title", "No title")
-            url = article.get("url", "")
-            source = article.get("source_name", "Unknown")
-            ai_summary = article.get("ai_summary", "")
+            title = strip_html(article.get("title", "No title"))
+            url = strip_html(article.get("url", ""))
+            source = strip_html(article.get("source_name", "Unknown"))
+            ai_summary = strip_html(article.get("ai_summary", ""))
 
             field_value = f"[{source}]({url})\n{ai_summary[:900]}"
             fields.append(

@@ -93,16 +93,24 @@ class TestTelegramMessageFormatting:
         assert len(result) <= 20
         assert result.endswith("...")
 
-    # ── HTML escaping ─────────────────────────────────────────
+    # ── HTML stripping / escaping ─────────────────────────────
 
     def test_escape_html_chars(self):
+        # Markup is stripped first, then the remaining text is escaped.
         result = self.notifier._escape('<b>bold</b> & "quotes"')
-        # html.escape converts < > & to entities
-        assert "lt;b&gt" in result or "<" in result
-        assert "amp;" in result or "&" in result
+        assert "<b>" not in result
+        assert "bold" in result
+        assert "&" in result
+
+    def test_escape_strips_embedded_tags(self):
+        # Raw HTML tags from feeds must not leak into messages.
+        result = self.notifier._escape("<p>Hello <i>world</i></p>")
+        assert "<p>" not in result
+        assert "<i>" not in result
+        assert "Hello world" in result
 
     def test_escape_url_quotes(self):
-        result = self.notifier._escape_url('https://example.com/a?b=c&d=e')
+        result = self.notifier._escape_url("https://example.com/a?b=c&d=e")
         assert "amp;" in result or "&" in result
 
     # ── message splitting ─────────────────────────────────────

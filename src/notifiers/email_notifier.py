@@ -7,7 +7,7 @@ from email.mime.text import MIMEText
 import aiosmtplib
 
 from src.config import config
-from src.notifiers.base import BaseNotifier
+from src.notifiers.base import BaseNotifier, strip_html
 
 logger = logging.getLogger(__name__)
 
@@ -59,17 +59,17 @@ class EmailNotifier(BaseNotifier):
 
     def _build_html(self, digest_data: dict) -> str:
         """Build an HTML email from digest data."""
-        category = digest_data.get("category", "News")
-        summary = digest_data.get("summary", "")
+        category = strip_html(digest_data.get("category", "News"))
+        summary = strip_html(digest_data.get("summary", ""))
         articles = digest_data.get("articles", [])
 
         articles_html = ""
         for article in articles:
-            title = article.get("title", "No title")
-            url = article.get("url", "#")
-            ai_summary = article.get("ai_summary", "")
-            source = article.get("source_name", "Unknown")
-            author = article.get("author")
+            title = strip_html(article.get("title", "No title"))
+            url = strip_html(article.get("url", "#"))
+            ai_summary = strip_html(article.get("ai_summary", ""))
+            source = strip_html(article.get("source_name", "Unknown"))
+            author = strip_html(article.get("author")) if article.get("author") else None
             published = article.get("published_at", "")
             image_url = article.get("image_url")
 
