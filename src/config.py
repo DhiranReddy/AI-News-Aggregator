@@ -53,9 +53,7 @@ class DatabaseConfig:
             "mongodb://localhost:27017/ai_news_aggregator",
         )
     )
-    db_name: str = field(
-        default_factory=lambda: os.getenv("MONGO_DB_NAME", "ai_news_aggregator")
-    )
+    db_name: str = field(default_factory=lambda: os.getenv("MONGO_DB_NAME", "ai_news_aggregator"))
 
 
 @dataclass
@@ -95,24 +93,18 @@ class EmailConfig:
     smtp_user: Optional[str] = field(default_factory=lambda: os.getenv("SMTP_USER"))
     smtp_password: Optional[str] = field(default_factory=lambda: os.getenv("SMTP_PASSWORD"))
     from_email: Optional[str] = field(default_factory=lambda: os.getenv("FROM_EMAIL"))
-    to_emails: list[str] = field(
-        default_factory=lambda: _get_csv("TO_EMAILS")
-    )
+    to_emails: list[str] = field(default_factory=lambda: _get_csv("TO_EMAILS"))
 
 
 @dataclass
 class TelegramConfig:
     bot_token: Optional[str] = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN"))
-    chat_ids: list[str] = field(
-        default_factory=lambda: _get_csv("TELEGRAM_CHAT_IDS")
-    )
+    chat_ids: list[str] = field(default_factory=lambda: _get_csv("TELEGRAM_CHAT_IDS"))
 
 
 @dataclass
 class DiscordConfig:
-    webhook_urls: list[str] = field(
-        default_factory=lambda: _get_csv("DISCORD_WEBHOOK_URLS")
-    )
+    webhook_urls: list[str] = field(default_factory=lambda: _get_csv("DISCORD_WEBHOOK_URLS"))
 
 
 @dataclass

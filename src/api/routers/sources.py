@@ -2,9 +2,10 @@
 
 import logging
 
+from bson import ObjectId
 from fastapi import APIRouter, HTTPException
 
-from src.api.schemas import SourceCreate, SourceResponse
+from src.api.schemas import SourceCreate, SourceResponse, SourceUpdate
 from src.db.repository import SourceRepository
 from src.sources_loader import get_enabled_sources
 
@@ -52,22 +53,23 @@ async def create_source(source: SourceCreate):
 
 
 @router.put("/{source_id}", response_model=SourceResponse)
-async def update_source(source_id: str, source: SourceCreate):
-    """Update an existing source."""
+async def update_source(source_id: str, source: SourceUpdate):
+    """Update an existing source (partial updates supported)."""
     repo = SourceRepository()
     existing = await repo.get_source_by_id(source_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Source not found")
-    return await repo.upsert_source(
-        name=source.name,
-        source_type=source.source_type,
-        url=source.url,
-        categories=source.categories,
-        enabled=source.enabled,
-        freshness_hours=source.freshness_hours,
-        trust_weight=source.trust_weight,
-        require_published_date=source.require_published_date,
-    )
+
+    data = source.model_dump(exclude_unset=True)
+    if "url" in data:
+        other = await repo.get_source_by_url(data["url"])
+        if other and str(other.id) != source_id:
+            raise HTTPException(status_code=409, detail="Source with this URL already exists")
+
+    if data:
+        await existing.update({"$set": data})
+        existing = await repo.get_source_by_id(source_id)
+    return existing
 
 
 @router.delete("/{source_id}", status_code=204)
@@ -79,13 +81,28 @@ async def delete_source(source_id: str):
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
 
-    articles = await Article.find({"source.$id": source_id}).to_list()
-    article_ids = [str(a.id) for a in articles]
-    if article_ids:
-        await DigestArticle.find({"article.$id": {"$in": article_ids}}).delete()
+    try:
+        oid = ObjectId(source_id)
+    except Exception:  # noqa: BLE001
+        oid = None
 
-    await Article.find({"source.$id": source_id}).delete()
+    if oid is not None:
+        articles = await Article.find({"source.$id": oid}).to_list()
+        article_ids = [str(a.id) for a in articles]
+        if article_ids:
+            object_ids = [ObjectId(aid) for aid in article_ids if _is_valid(aid)]
+            if object_ids:
+                await DigestArticle.find({"article.$id": {"$in": object_ids}}).delete()
+        await Article.find({"source.$id": oid}).delete()
     await source.delete()
+
+
+def _is_valid(raw: str) -> bool:
+    try:
+        ObjectId(raw)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 @router.post("/reload", response_model=dict)

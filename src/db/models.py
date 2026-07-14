@@ -11,6 +11,65 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class User(Document):
+    """Registered user with login credentials and API token."""
+
+    email: str = Field(unique=True, max_length=255)
+    password_hash: str = Field(max_length=255)
+    name: str = Field(max_length=255, default="")
+    api_token: str = Field(unique=True, max_length=128)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "users"
+        use_state_management = True
+        indexes = ["email", "api_token"]
+
+    @before_event(Insert)
+    def set_created_at(self):
+        self.created_at = utcnow()
+        self.updated_at = utcnow()
+
+    @before_event(Replace)
+    def set_updated_at(self):
+        self.updated_at = utcnow()
+
+    def __repr__(self) -> str:
+        return f"<User {self.email}>"
+
+
+class UserNotifierConfig(Document):
+    """Per-user notification channel configuration."""
+
+    user_id: str = Field(max_length=128)  # Reference to User.id
+    channel: str = Field(max_length=50)  # telegram, slack, discord
+    config_data: dict = Field(default_factory=dict)
+    # telegram: {"bot_token": "...", "chat_ids": ["..."]}
+    # slack: {"webhook_url": "..."}
+    # discord: {"webhook_urls": ["..."]}
+    enabled: bool = True
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "user_notifier_configs"
+        use_state_management = True
+        indexes = ["user_id", ("user_id", "channel")]
+
+    @before_event(Insert)
+    def set_created_at(self):
+        self.created_at = utcnow()
+        self.updated_at = utcnow()
+
+    @before_event(Replace)
+    def set_updated_at(self):
+        self.updated_at = utcnow()
+
+    def __repr__(self) -> str:
+        return f"<UserNotifierConfig user={self.user_id} channel={self.channel}>"
+
+
 class Source(Document):
     """Content source (RSS feed, YouTube channel, website, etc.)."""
 
@@ -89,6 +148,34 @@ class Article(Document):
 
     def __repr__(self) -> str:
         return f"<Article {self.title[:50]}...>"
+
+
+class Interest(Document):
+    """User interest/topic to track (scoped to user if user_id is set)."""
+
+    name: str = Field(max_length=255)
+    keywords: list[str] = []
+    enabled: bool = True
+    user_id: Optional[str] = Field(None, max_length=128)  # Reference to User.id, None = global
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "interests"
+        use_state_management = True
+        indexes = ["name", "user_id"]
+
+    @before_event(Insert)
+    def set_created_at(self):
+        self.created_at = utcnow()
+        self.updated_at = utcnow()
+
+    @before_event(Replace)
+    def set_updated_at(self):
+        self.updated_at = utcnow()
+
+    def __repr__(self) -> str:
+        return f"<Interest {self.name}>"
 
 
 class Digest(Document):
