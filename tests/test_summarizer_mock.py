@@ -97,9 +97,7 @@ async def test_llm_summarizer_api_error():
     """Summarizer should handle API errors gracefully."""
     summarizer = LLMSummarizer()
     summarizer.client = MagicMock()
-    summarizer.client.chat.completions.create = AsyncMock(
-        side_effect=Exception("API Error")
-    )
+    summarizer.client.chat.completions.create = AsyncMock(side_effect=Exception("API Error"))
     summarizer.model = "gpt-4o-mini"
 
     result = await summarizer.summarize(

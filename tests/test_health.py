@@ -111,7 +111,6 @@ class TestSourceHealthTracking:
 
     def test_missing_source_no_error(self, repo):
         """record_fetch_result with a non-existent source should not raise."""
-        import asyncio
         # Can't easily test the actual MongoDB call without a DB,
         # but we can at least verify it would call Source.get().
         # The implementation handles None gracefully.

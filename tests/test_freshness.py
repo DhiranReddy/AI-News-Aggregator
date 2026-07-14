@@ -2,8 +2,6 @@
 
 from datetime import datetime, timedelta, timezone
 
-import pytest
-
 from src.aggregator.engine import AggregationEngine
 
 
@@ -13,7 +11,9 @@ class TestFreshnessViaPublishedAt:
     def setup_method(self):
         self.engine = AggregationEngine()
 
-    def _make_article(self, published_at: datetime | None, relevance: float = 0.8, **overrides) -> dict:
+    def _make_article(
+        self, published_at: datetime | None, relevance: float = 0.8, **overrides
+    ) -> dict:
         base = {
             "id": "123",
             "title": "Test Article Title",
@@ -52,9 +52,14 @@ class TestFreshnessViaPublishedAt:
 
     def test_recency_boost_old_article(self):
         """An article older than the fetch window should get nearly zero boost."""
-        age = timedelta(hours=max(1.0, self.engine._recency_boost.__globals__.get(
-            "config"
-        ).app.fetch_interval_minutes / 60.0 * 2))
+        age = timedelta(
+            hours=max(
+                1.0,
+                self.engine._recency_boost.__globals__.get("config").app.fetch_interval_minutes
+                / 60.0
+                * 2,
+            )
+        )
         very_old = datetime.now(timezone.utc) - age
         boost = self.engine._recency_boost(very_old)
         assert boost <= 0.5  # at least half decayed
@@ -99,12 +104,8 @@ class TestFreshnessViaPublishedAt:
 
     def test_rank_score_with_length_bonus(self):
         """Articles with more content should rank higher, all else equal."""
-        short = self._make_article(
-            datetime.now(timezone.utc), content="Short", title="A"
-        )
-        long = self._make_article(
-            datetime.now(timezone.utc), content="Word " * 600, title="B"
-        )
+        short = self._make_article(datetime.now(timezone.utc), content="Short", title="A")
+        long = self._make_article(datetime.now(timezone.utc), content="Word " * 600, title="B")
         short_score = self.engine._calculate_rank_score(short, interest_score=0.5)
         long_score = self.engine._calculate_rank_score(long, interest_score=0.5)
         # Content-rich article should rank higher when other factors are equal

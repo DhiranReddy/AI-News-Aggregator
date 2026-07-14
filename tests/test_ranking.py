@@ -1,6 +1,6 @@
 """Tests for smarter ranking and duplicate-topic suppression."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from src.aggregator.engine import AggregationEngine
 
@@ -122,6 +122,7 @@ class TestRanking:
 
     def setup_method(self):
         from unittest.mock import patch
+
         # Patch config to have known values
         patcher = patch("src.aggregator.engine.config")
         self.mock_config = patcher.start()
@@ -135,7 +136,8 @@ class TestRanking:
             "id": "test",
             "title": "Test Article About AI Technology",
             "url": "https://example.com",
-            "content": "Interesting content about artificial intelligence and machine learning. " * 30,
+            "content": "Interesting content about artificial intelligence and machine learning. "
+            * 30,
             "ai_summary": "AI news summary.",
             "ai_categories": ["ai", "tech"],
             "relevance_score": 0.8,

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import feedparser
 import pytest
 
-from src.fetchers.rss_fetcher import RSSFetcher, FetchedItem
+from src.fetchers.rss_fetcher import RSSFetcher
 
 
 class TestRSSParser:
@@ -63,11 +63,19 @@ class TestRSSParser:
 
         now = datetime.now(timezone.utc)
         yday = now.timetuple().tm_yday
-        parsed_tuple = struct_time((
-            now.year, now.month, now.day,
-            now.hour, now.minute, now.second,
-            now.weekday(), yday, now.tzname() is not None and -1 or 0,
-        ))
+        parsed_tuple = struct_time(
+            (
+                now.year,
+                now.month,
+                now.day,
+                now.hour,
+                now.minute,
+                now.second,
+                now.weekday(),
+                yday,
+                now.tzname() is not None and -1 or 0,
+            )
+        )
         entry = {
             "title": "Date Test",
             "link": "https://example.com/date",

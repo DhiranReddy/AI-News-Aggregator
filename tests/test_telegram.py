@@ -134,18 +134,20 @@ class TestTelegramMessageFormatting:
         """Building a message with 50 articles should not crash."""
         articles = []
         for i in range(50):
-            articles.append({
-                "id": str(i),
-                "title": f"Article {i}",
-                "url": f"https://example.com/{i}",
-                "ai_summary": f"Summary {i}",
-                "source_name": f"Source {i}",
-                "relevance_score": 0.5,
-                "rank_score": 0.5,
-                "author": "Author",
-                "published_at": str(datetime.now(timezone.utc)),
-                "image_url": None,
-            })
+            articles.append(
+                {
+                    "id": str(i),
+                    "title": f"Article {i}",
+                    "url": f"https://example.com/{i}",
+                    "ai_summary": f"Summary {i}",
+                    "source_name": f"Source {i}",
+                    "relevance_score": 0.5,
+                    "rank_score": 0.5,
+                    "author": "Author",
+                    "published_at": str(datetime.now(timezone.utc)),
+                    "image_url": None,
+                }
+            )
         digest = self._make_digest(articles=articles)
         messages = self.notifier._build_messages(digest)
         for msg in messages:
