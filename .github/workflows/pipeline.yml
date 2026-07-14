@@ -1,0 +1,92 @@
+name: News Pipeline
+
+on:
+  schedule:
+    # Run every 6 hours (UTC)
+    - cron: "0 */6 * * *"
+  workflow_dispatch: {}  # Allow manual runs from the Actions tab
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+
+    # MongoDB service container so the pipeline can persist/lookup articles
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "echo 'db.runCommand(\"ping\").ok' | mongosh --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: |
+          ruff check src/ tests/
+          ruff format --check src/ tests/
+
+      - name: Type check (mypy)
+        run: mypy src/
+
+      - name: Run tests
+        env:
+          DATABASE_URL: mongodb://localhost:27017/ai_news_aggregator
+          MONGO_DB_NAME: ai_news_aggregator
+        run: python -m pytest tests/ -v
+
+      - name: Run pipeline once
+        env:
+          # Use a persistent MongoDB if DATABASE_URL secret is set;
+          # otherwise fall back to the ephemeral in-job service container
+          # (note: without a persistent DB, dedup history does not carry
+          # across scheduled runs).
+          DATABASE_URL: ${{ secrets.DATABASE_URL || 'mongodb://localhost:27017/ai_news_aggregator' }}
+          MONGO_DB_NAME: ai_news_aggregator
+          # Summarization backend: huggingface, openai, or nvidia
+          LLM_BACKEND: ${{ secrets.LLM_BACKEND }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_MODEL: ${{ secrets.HF_MODEL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
+          NVIDIA_BASE_URL: ${{ secrets.NVIDIA_BASE_URL }}
+          # Pipeline behavior
+          FETCH_INTERVAL_MINUTES: "360"
+          TOP_N_ARTICLES: ${{ secrets.TOP_N_ARTICLES }}
+          DEDUP_WINDOW_HOURS: ${{ secrets.DEDUP_WINDOW_HOURS }}
+          MIN_RELEVANCE_SCORE: ${{ secrets.MIN_RELEVANCE_SCORE }}
+          REQUIRE_PUBLISHED_DATE: ${{ secrets.REQUIRE_PUBLISHED_DATE }}
+          MAX_FETCH_CONCURRENCY: ${{ secrets.MAX_FETCH_CONCURRENCY }}
+          MAX_SUMMARY_CONCURRENCY: ${{ secrets.MAX_SUMMARY_CONCURRENCY }}
+          BLOCKED_KEYWORDS_FILE: blocked_keywords.txt
+          SOURCES_FILE: sources.yaml
+          LOG_LEVEL: INFO
+          # Notifiers (only those with secrets set will send)
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
+          TO_EMAILS: ${{ secrets.TO_EMAILS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_IDS }}
+          DISCORD_WEBHOOK_URLS: ${{ secrets.DISCORD_WEBHOOK_URLS }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: python main.py --once

@@ -20,6 +20,7 @@ class SourceResponse(BaseModel):
     last_error: Optional[str] = None
     last_item_count: int = 0
     created_at: Optional[str] = None
+    health_status: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -33,6 +34,19 @@ class SourceCreate(BaseModel):
     enabled: bool = True
     freshness_hours: Optional[float] = None
     trust_weight: float = 1.0
+    require_published_date: Optional[bool] = None
+
+
+class SourceUpdate(BaseModel):
+    """Partial update payload for a source (all fields optional)."""
+
+    name: Optional[str] = None
+    source_type: Optional[str] = None
+    url: Optional[str] = None
+    categories: Optional[list[str]] = None
+    enabled: Optional[bool] = None
+    freshness_hours: Optional[float] = None
+    trust_weight: Optional[float] = None
     require_published_date: Optional[bool] = None
 
 
@@ -78,6 +92,22 @@ class InterestResponse(BaseModel):
     name: str
     keywords: list[str]
     enabled: bool
+    user_id: Optional[str] = None
+    id: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class InterestCreate(BaseModel):
+    """Partial create payload for an interest (frontend sends name/keywords/enabled)."""
+
+    name: str
+    keywords: list[str] = []
+    enabled: bool = True
+    user_id: Optional[str] = None
 
 
 class NotifierStatus(BaseModel):
@@ -125,3 +155,33 @@ class PaginatedResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
+
+
+class UserResponse(BaseModel):
+    """Public user profile."""
+
+    id: str
+    email: str
+    name: str
+    api_token: str
+    created_at: Optional[str] = None
+
+
+class NotifierConfigResponse(BaseModel):
+    """Per-user notifier configuration."""
+
+    id: Optional[str] = None
+    user_id: str
+    channel: str  # telegram, slack, discord
+    config_data: dict
+    enabled: bool
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class NotifierConfigCreate(BaseModel):
+    """Create or update a notifier configuration."""
+
+    channel: str  # telegram, slack, discord
+    config_data: dict
+    enabled: bool = True

@@ -1,0 +1,99 @@
+export interface Source {
+  id: string;
+  name: string;
+  source_type: string;
+  url: string;
+  categories: string[];
+  enabled: boolean;
+  freshness_hours?: number | null;
+  trust_weight: number;
+  health_status?: string;
+  last_item_count?: number;
+  last_error?: string | null;
+}
+
+export interface Article {
+  id: string;
+  title: string;
+  url: string;
+  ai_summary?: string | null;
+  summary?: string | null;
+  source_name?: string | null;
+  author?: string | null;
+  published_at?: string | null;
+  relevance_score: number;
+  image_url?: string | null;
+}
+
+export interface DigestArticle {
+  id: string;
+  title: string;
+  url: string;
+  ai_summary?: string | null;
+}
+
+export interface Digest {
+  id: string;
+  title: string;
+  summary?: string | null;
+  category?: string | null;
+  article_count: number;
+  sent_via: string[];
+  created_at?: string | null;
+  articles: DigestArticle[];
+}
+
+export interface Interest {
+  id?: string;
+  name: string;
+  keywords: string[];
+  enabled: boolean;
+  user_id?: string | null;
+  created_at?: string | null;
+}
+
+export interface PipelineStatus {
+  status: string;
+  last_run?: string | null;
+  message?: string | null;
+}
+
+export interface NotifierStatus {
+  name: string;
+  configured: boolean;
+}
+
+export interface Health {
+  status: string;
+  database: string;
+  sources_count: number;
+  notifiers: NotifierStatus[];
+  unhealthy_sources: number;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  api_token: string;
+  created_at?: string | null;
+}
+
+export interface NotifierConfig {
+  id?: string;
+  user_id: string;
+  channel: string;
+  config_data: Record<string, unknown>;
+  enabled: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface AuthContextType {
+  user: UserProfile | null;
+  token: string | null;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name: string) => Promise<void>;
+  logout: () => void;
+  loading: boolean;
+}

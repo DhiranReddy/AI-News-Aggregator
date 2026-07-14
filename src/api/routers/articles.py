@@ -3,6 +3,7 @@
 import logging
 from typing import Optional
 
+from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Query
 
 from src.api.schemas import ArticleResponse, PaginatedResponse
@@ -34,6 +35,13 @@ async def _build_article_response(a) -> ArticleResponse:
     )
 
 
+def _to_object_id(raw: str) -> Optional[ObjectId]:
+    try:
+        return ObjectId(raw)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 @router.get("", response_model=PaginatedResponse)
 async def list_articles(
     source_id: Optional[str] = Query(None, description="Filter by source ID"),
@@ -50,7 +58,9 @@ async def list_articles(
     else:
         filter_dict: dict = {}
         if source_id:
-            filter_dict["source.$id"] = source_id
+            oid = _to_object_id(source_id)
+            if oid is not None:
+                filter_dict["source.$id"] = oid
         if digested is not None:
             filter_dict["is_digested"] = digested
         total = await Article.find(filter_dict).count()

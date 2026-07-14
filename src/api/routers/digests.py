@@ -3,6 +3,7 @@
 import logging
 from typing import Optional
 
+from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Query
 
 from src.api.schemas import DigestResponse
@@ -28,7 +29,12 @@ async def _digest_article_payload(digest_article) -> Optional[dict]:
 
 
 async def _build_digest_response(digest) -> DigestResponse:
-    das = await DigestArticle.find({"digest.$id": digest.id}).to_list()
+    digest_oid = digest.id
+    try:
+        digest_oid = ObjectId(digest_oid)
+    except Exception:  # noqa: BLE001
+        pass
+    das = await DigestArticle.find({"digest.$id": digest_oid}).to_list()
     articles = []
     for da in das:
         payload = await _digest_article_payload(da)

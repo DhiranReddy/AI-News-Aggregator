@@ -2,7 +2,7 @@
 
 import logging
 from functools import wraps
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable
 
 import httpx
 from tenacity import (
@@ -41,6 +41,7 @@ def async_retry(
         max_wait: Maximum wait time between retries (seconds).
         retryable_exceptions: Tuple of exception types to retry on.
     """
+
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(func)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -54,5 +55,7 @@ def async_retry(
                 with attempt:
                     return await func(*args, **kwargs)
             return None  # Should never reach here
+
         return wrapper
+
     return decorator

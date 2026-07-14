@@ -1,0 +1,254 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import type { NotifierConfig } from "../types";
+
+interface ChannelInfo {
+  key: string;
+  label: string;
+  icon: string;
+  description: string;
+  fields: { name: string; label: string; type: string; placeholder: string }[];
+}
+
+const CHANNELS: ChannelInfo[] = [
+  {
+    key: "telegram",
+    label: "Telegram",
+    icon: "✈️",
+    description: "Set up a Telegram bot and add your bot token and chat IDs.",
+    fields: [
+      { name: "bot_token", label: "Bot Token", type: "password", placeholder: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" },
+      { name: "chat_ids", label: "Chat IDs (comma-separated)", type: "text", placeholder: "-100123456789, -100987654321" },
+    ],
+  },
+  {
+    key: "slack",
+    label: "Slack",
+    icon: "💬",
+    description: "Create a Slack webhook in your workspace and paste the URL below.",
+    fields: [
+      { name: "webhook_url", label: "Webhook URL", type: "password", placeholder: "https://hooks.slack.com/services/T00/B00/xxxxx" },
+    ],
+  },
+  {
+    key: "discord",
+    label: "Discord",
+    icon: "🔊",
+    description: "Create a Discord webhook in your server settings and paste the URL(s) below.",
+    fields: [
+      { name: "webhook_urls", label: "Webhook URL(s) (comma-separated)", type: "password", placeholder: "https://discord.com/api/webhooks/..." },
+    ],
+  },
+];
+
+export default function Notifiers() {
+  const [configs, setConfigs] = useState<NotifierConfig[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<{ channel: string; msg: string } | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
+  async function loadConfigs() {
+    try {
+      setConfigs(await api.notifierConfigs());
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadConfigs();
+  }, []);
+
+  function getConfig(channel: string): NotifierConfig | undefined {
+    return configs.find((c) => c.channel === channel);
+  }
+
+  async function saveConfig(channel: string, configData: Record<string, unknown>) {
+    setError(null);
+    try {
+      // Convert comma-separated strings to arrays for telegram chat_ids and discord webhook_urls
+      const data = { ...configData };
+      if (channel === "telegram" && typeof data.chat_ids === "string") {
+        data.chat_ids = (data.chat_ids as string).split(",").map((s: string) => s.trim()).filter(Boolean);
+      }
+      if (channel === "discord" && typeof data.webhook_urls === "string") {
+        data.webhook_urls = (data.webhook_urls as string).split(",").map((s: string) => s.trim()).filter(Boolean);
+      }
+      await api.upsertNotifierConfig(channel, { channel, config_data: data, enabled: true });
+      await loadConfigs();
+      setExpanded({ ...expanded, [channel]: false });
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function deleteConfig(channel: string) {
+    setError(null);
+    try {
+      await api.deleteNotifierConfig(channel);
+      await loadConfigs();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function testChannel(channel: string) {
+    setError(null);
+    setTestResult(null);
+    try {
+      const res = await api.testNotifier(channel);
+      setTestResult({ channel, msg: res.message });
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  function toggleExpand(channel: string) {
+    setExpanded({ ...expanded, [channel]: !expanded[channel] });
+  }
+
+  return (
+    <div>
+      <div className="page-head">
+        <h2>Notifications</h2>
+      </div>
+      <p className="muted" style={{ marginBottom: 28 }}>
+        Configure how you receive your AI-curated news digests.
+      </p>
+
+      {error && (
+        <div className="card" style={{ marginBottom: 20, borderColor: "var(--danger)" }}>
+          <p style={{ color: "var(--danger)" }}>{error}</p>
+        </div>
+      )}
+
+      {testResult && (
+        <div className="card" style={{ marginBottom: 20, borderColor: "var(--ok)" }}>
+          <p style={{ color: "var(--ok)" }}>✅ {testResult.msg}</p>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        <div className="notifier-grid">
+          {CHANNELS.map((ch) => {
+            const cfg = getConfig(ch.key);
+            const isExpanded = expanded[ch.key] || false;
+
+            return (
+              <div className={`card notifier-card ${cfg ? "configured" : ""}`} key={ch.key}>
+                <div className="notifier-header">
+                  <div className="notifier-icon">{ch.icon}</div>
+                  <div className="notifier-info">
+                    <h3>{ch.label}</h3>
+                    <p className="muted">{ch.description}</p>
+                  </div>
+                  <div className="notifier-status">
+                    {cfg ? (
+                      <span className="pill ok">Configured</span>
+                    ) : (
+                      <span className="pill warn">Not set up</span>
+                    )}
+                  </div>
+                </div>
+
+                {cfg && (
+                  <div className="notifier-actions">
+                    <button className="btn" onClick={() => testChannel(ch.key)}>
+                      Send test
+                    </button>
+                    <button className="btn" onClick={() => toggleExpand(ch.key)}>
+                      {isExpanded ? "Cancel" : "Edit"}
+                    </button>
+                    <button className="btn" onClick={() => deleteConfig(ch.key)}>
+                      Remove
+                    </button>
+                  </div>
+                )}
+
+                {!cfg && (
+                  <div className="notifier-actions">
+                    <button className="btn primary" onClick={() => toggleExpand(ch.key)}>
+                      Configure
+                    </button>
+                  </div>
+                )}
+
+                {isExpanded && (
+                  <NotifierForm
+                    channel={ch}
+                    initialData={cfg?.config_data as Record<string, unknown> || {}}
+                    onSave={(data) => saveConfig(ch.key, data)}
+                    onCancel={() => toggleExpand(ch.key)}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NotifierForm({
+  channel,
+  initialData,
+  onSave,
+  onCancel,
+}: {
+  channel: ChannelInfo;
+  initialData: Record<string, unknown>;
+  onSave: (data: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const [data, setData] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const field of channel.fields) {
+      const val = initialData[field.name];
+      if (Array.isArray(val)) {
+        init[field.name] = val.join(", ");
+      } else if (typeof val === "string") {
+        init[field.name] = val;
+      } else {
+        init[field.name] = "";
+      }
+    }
+    return init;
+  });
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    onSave(data);
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="notifier-form">
+      {channel.fields.map((field) => (
+        <div className="field" key={field.name}>
+          <label>{field.label}</label>
+          <input
+            className="input"
+            type={field.type}
+            value={data[field.name] || ""}
+            onChange={(e) => setData({ ...data, [field.name]: e.target.value })}
+            placeholder={field.placeholder}
+            required
+          />
+        </div>
+      ))}
+      <div className="notifier-form-actions">
+        <button className="btn primary" type="submit">
+          Save
+        </button>
+        <button className="btn" type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

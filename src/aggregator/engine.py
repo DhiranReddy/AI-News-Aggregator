@@ -21,6 +21,33 @@ class AggregationEngine:
         self.interests = get_user_interests()
         self.min_relevance_score = config.app.min_relevance_score
 
+    async def load_interests(self) -> list[dict]:
+        """Load interests from the database, falling back to YAML config.
+
+        DB-backed interests (managed via the API/UI) take precedence when present;
+        otherwise the static YAML ``user_interests`` are used so behavior is unchanged
+        when no DB interests exist yet.
+        """
+        try:
+            from src.db.models import Interest
+
+            db_interests = await Interest.find({"enabled": True}).to_list()
+            if db_interests:
+                self.interests = [
+                    {
+                        "name": i.name,
+                        "keywords": i.keywords,
+                        "enabled": i.enabled,
+                    }
+                    for i in db_interests
+                ]
+                return self.interests
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Falling back to YAML interests: %s", e)
+
+        self.interests = get_user_interests()
+        return self.interests
+
     # ── public API ────────────────────────────────────────────────
 
     def match_articles_to_interests(self, articles: list[dict]) -> dict[str, list[dict]]:
@@ -81,9 +108,7 @@ class AggregationEngine:
                 reverse=True,
             )
             # Suppress near-duplicate articles so the digest stays diverse
-            grouped[interest_name] = self._suppress_duplicate_topics(
-                grouped[interest_name]
-            )
+            grouped[interest_name] = self._suppress_duplicate_topics(grouped[interest_name])
 
         return dict(grouped)
 

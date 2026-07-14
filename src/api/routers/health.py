@@ -6,13 +6,11 @@ from fastapi import APIRouter
 
 from src.api.schemas import (
     HealthResponse,
-    InterestResponse,
     NotifierStatus,
     SourceHealthResponse,
 )
 from src.db.repository import SourceRepository
 from src.notifiers.factory import get_configured_notifiers
-from src.sources_loader import get_user_interests
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["System"])
@@ -72,9 +70,3 @@ async def list_source_health():
         )
         for s in sources
     ]
-
-
-@router.get("/interests", response_model=list[InterestResponse])
-async def list_interests():
-    """List configured user interests."""
-    return [InterestResponse(**i) for i in get_user_interests()]

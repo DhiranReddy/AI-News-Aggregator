@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   mongodb:
     image: mongo:7
@@ -29,6 +27,22 @@ services:
       - ./sources.yaml:/app/sources.yaml
       - ./blocked_keywords.txt:/app/blocked_keywords.txt
     command: python main.py --api
+
+  scheduler:
+    build: .
+    container_name: ai-news-scheduler
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      app:
+        condition: service_started
+    env_file: .env
+    environment:
+      DATABASE_URL: mongodb://mongodb:27017/ai_news_aggregator
+    volumes:
+      - ./sources.yaml:/app/sources.yaml
+      - ./blocked_keywords.txt:/app/blocked_keywords.txt
+    command: python main.py
 
 volumes:
   mongo_data:
