@@ -6,7 +6,7 @@ from typing import Optional
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Query
 
-from src.api.schemas import ArticleResponse, PaginatedResponse
+from src.api.schemas import ArticleFeedback, ArticleResponse, PaginatedResponse
 from src.api.state import _fetch_linked_document
 from src.db.models import Article
 from src.db.repository import ArticleRepository, SourceRepository
@@ -30,6 +30,7 @@ async def _build_article_response(a) -> ArticleResponse:
         ai_summary=a.ai_summary,
         ai_categories=a.ai_categories or [],
         relevance_score=a.relevance_score or 0.0,
+        feedback_score=a.feedback_score or 0,
         source_name=source_name,
         image_url=a.image_url,
     )
@@ -87,6 +88,7 @@ async def list_articles(
             ai_summary=a.ai_summary,
             ai_categories=a.ai_categories or [],
             relevance_score=a.relevance_score or 0.0,
+            feedback_score=a.feedback_score or 0,
             source_name=source_names.get(str(a.source.id), "Unknown") if a.source else "Unknown",
             image_url=a.image_url,
         )
@@ -108,4 +110,16 @@ async def get_article(article_id: str):
     article = await Article.get(article_id)
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
+    return await _build_article_response(article)
+
+
+@router.post("/{article_id}/feedback", response_model=ArticleResponse)
+async def record_article_feedback(article_id: str, feedback: ArticleFeedback):
+    """Record a development-mode aggregate preference signal for an article."""
+    article = await Article.get(article_id)
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    delta = 1 if feedback.direction == "more" else -1
+    article.feedback_score = max(-20, min(20, (article.feedback_score or 0) + delta))
+    await article.save()
     return await _build_article_response(article)

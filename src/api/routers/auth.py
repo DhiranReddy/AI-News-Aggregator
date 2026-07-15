@@ -1,13 +1,14 @@
 """Authentication endpoints: register, login, get current user."""
 
 import base64
+import hmac
 import hashlib
 import logging
 import os
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from src.api.schemas import UserResponse
 from src.db.models import User
@@ -19,14 +20,22 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 # --- Schemas ---
 
 class RegisterRequest(BaseModel):
-    email: str
-    password: str
-    name: str = ""
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=6, max_length=256)
+    name: str = Field(default="", max_length=100)
+
+    @field_validator("email")
+    @classmethod
+    def email_has_basic_shape(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value.count("@") != 1 or value.startswith("@") or value.endswith("@"):
+            raise ValueError("Enter a valid email address")
+        return value
 
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=256)
 
 
 class LoginResponse(BaseModel):
@@ -70,7 +79,7 @@ def _verify_password(password: str, stored: str) -> bool:
         salt = raw[:16]
         key = raw[16:]
         new_key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
-        return key == new_key
+        return hmac.compare_digest(key, new_key)
     except Exception:
         return False
 

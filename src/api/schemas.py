@@ -1,11 +1,33 @@
 """Pydantic schemas for the AI News Aggregator REST API."""
 
+import ipaddress
 from typing import Optional
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def _validate_source_url(value: Optional[str]) -> Optional[str]:
+    """Allow only public HTTP(S) source URLs; block obvious SSRF targets."""
+    if value is None:
+        return value
+    parsed = urlsplit(value.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("Source URL must be a plain HTTP(S) URL")
+    if parsed.hostname.lower() == "localhost" or parsed.hostname.lower().endswith(".local"):
+        raise ValueError("Source URL must not target a private or local address")
+    try:
+        address = ipaddress.ip_address(parsed.hostname)
+        if not address.is_global:
+            raise ValueError("Source URL must not target a private or local address")
+    except ValueError as exc:
+        if "must not target" in str(exc):
+            raise
+    return value.strip()
 
 
 class SourceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     name: str
     source_type: str
@@ -22,10 +44,6 @@ class SourceResponse(BaseModel):
     created_at: Optional[str] = None
     health_status: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
-
 class SourceCreate(BaseModel):
     name: str
     source_type: str  # rss, youtube, web
@@ -35,6 +53,8 @@ class SourceCreate(BaseModel):
     freshness_hours: Optional[float] = None
     trust_weight: float = 1.0
     require_published_date: Optional[bool] = None
+
+    _source_url = field_validator("url")(_validate_source_url)
 
 
 class SourceUpdate(BaseModel):
@@ -49,8 +69,11 @@ class SourceUpdate(BaseModel):
     trust_weight: Optional[float] = None
     require_published_date: Optional[bool] = None
 
+    _source_url = field_validator("url")(_validate_source_url)
+
 
 class ArticleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     title: str
     url: str
@@ -60,14 +83,23 @@ class ArticleResponse(BaseModel):
     ai_summary: Optional[str] = None
     ai_categories: list[str] = []
     relevance_score: float = 0.0
+    feedback_score: int = 0
     source_name: Optional[str] = None
     image_url: Optional[str] = None
 
-    class Config:
-        from_attributes = True
 
+class ArticleFeedback(BaseModel):
+    direction: str
+
+    @field_validator("direction")
+    @classmethod
+    def valid_direction(cls, value: str) -> str:
+        if value not in {"more", "less"}:
+            raise ValueError("Direction must be 'more' or 'less'")
+        return value
 
 class DigestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     title: str
     summary: Optional[str] = None
@@ -78,17 +110,24 @@ class DigestResponse(BaseModel):
     created_at: Optional[str] = None
     articles: list[dict] = []
 
-    class Config:
-        from_attributes = True
-
-
 class PipelineStatus(BaseModel):
     status: str  # idle, running, success, failed
     last_run: Optional[str] = None
     message: Optional[str] = None
 
 
+class PipelineRunResponse(BaseModel):
+    id: str
+    status: str
+    message: Optional[str] = None
+    fetched_articles: int = 0
+    digests_created: int = 0
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+
+
 class InterestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     name: str
     keywords: list[str]
     enabled: bool
@@ -97,17 +136,23 @@ class InterestResponse(BaseModel):
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
-
 class InterestCreate(BaseModel):
     """Partial create payload for an interest (frontend sends name/keywords/enabled)."""
 
-    name: str
-    keywords: list[str] = []
+    name: str = Field(min_length=1, max_length=80)
+    keywords: list[str] = Field(default_factory=list, max_length=30)
     enabled: bool = True
     user_id: Optional[str] = None
+
+    @field_validator("keywords")
+    @classmethod
+    def clean_keywords(cls, value: list[str]) -> list[str]:
+        cleaned = list(dict.fromkeys(keyword.strip() for keyword in value if keyword.strip()))
+        if not cleaned:
+            raise ValueError("Add at least one keyword")
+        if any(len(keyword) > 80 for keyword in cleaned):
+            raise ValueError("Keywords must be 80 characters or fewer")
+        return cleaned
 
 
 class NotifierStatus(BaseModel):

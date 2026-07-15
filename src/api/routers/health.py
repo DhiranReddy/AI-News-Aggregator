@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 from src.api.schemas import (
     HealthResponse,
@@ -10,10 +10,24 @@ from src.api.schemas import (
     SourceHealthResponse,
 )
 from src.db.repository import SourceRepository
+from src.db import session
 from src.notifiers.factory import get_configured_notifiers
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["System"])
+
+
+@router.get("/health/ready")
+async def readiness_check():
+    """Readiness probe that verifies the database can answer a request."""
+    if session.client is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database client unavailable")
+    try:
+        await session.client.admin.command("ping")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Readiness probe failed: %s", exc)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Database unavailable") from exc
+    return {"status": "ready"}
 
 
 @router.get("/health", response_model=HealthResponse)

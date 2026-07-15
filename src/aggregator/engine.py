@@ -198,6 +198,7 @@ class AggregationEngine:
         and content length (bonus for substantive articles).
         """
         relevance = article.get("relevance_score", 0) or 0
+        feedback = article.get("feedback_score", 0) or 0
         trust_weight = article.get("source_trust_weight", 1.0) or 1.0
         recency_boost = self._recency_boost(article.get("published_at"))
         length_bonus = self._length_bonus(article.get("content"))
@@ -208,7 +209,10 @@ class AggregationEngine:
             + (recency_boost * 0.20)
             + (length_bonus * 0.15)
         )
-        return base_score * float(trust_weight)
+        # Development feedback provides a small bounded nudge, not a replacement
+        # for relevance and source-quality signals.
+        feedback_nudge = max(-0.08, min(0.08, float(feedback) * 0.01))
+        return (base_score + feedback_nudge) * float(trust_weight)
 
     @staticmethod
     def _length_bonus(content: str | None) -> float:
