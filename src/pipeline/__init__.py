@@ -33,13 +33,9 @@ class NewsPipeline:
         self.summarizer = create_summarizer()
         self.aggregator = AggregationEngine()
         self.notifiers = get_configured_notifiers()
-        self.fetcher = ArticleFetcher(
-            extractor=ArticleExtractor() if use_extraction else None
-        )
+        self.fetcher = ArticleFetcher(extractor=ArticleExtractor() if use_extraction else None)
         self.summarizer_stage = ArticleSummarizer(self.summarizer)
-        self.distributor = DigestDistributor(
-            self.aggregator, self.summarizer, self.notifiers
-        )
+        self.distributor = DigestDistributor(self.aggregator, self.summarizer, self.notifiers)
 
     async def run_once(self) -> None:
         """Execute one complete pipeline cycle."""

@@ -3,7 +3,20 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from bson import ObjectId
+
 from src.db.models import Article, Digest, DigestArticle, NotificationAttempt, Source
+
+
+def _to_object_ids(ids: list[str]) -> list[ObjectId]:
+    """Best-effort convert string ids to ObjectIds, dropping invalid ones."""
+    result: list[ObjectId] = []
+    for raw in ids:
+        try:
+            result.append(ObjectId(raw))
+        except Exception:  # noqa: BLE001
+            continue
+    return result
 
 
 class SourceRepository:
@@ -87,15 +100,11 @@ class SourceRepository:
 
     async def get_healthy_sources(self) -> list[Source]:
         """Get enabled sources that are not unhealthy."""
-        return await Source.find(
-            {"enabled": True, "health_status": {"$ne": "unhealthy"}}
-        ).to_list()
+        return await Source.find({"enabled": True, "health_status": {"$ne": "unhealthy"}}).to_list()
 
     async def get_unhealthy_sources(self) -> list[Source]:
         """Get sources that are unhealthy."""
-        return await Source.find(
-            {"health_status": "unhealthy"}
-        ).to_list()
+        return await Source.find({"health_status": "unhealthy"}).to_list()
 
     async def reset_source_health(self, source_id: str) -> None:
         """Reset health tracking for a source."""
@@ -191,12 +200,7 @@ class ArticleRepository:
         elif require_published_date:
             filter_dict["published_at"] = {"$ne": None}
 
-        return (
-            await Article.find(filter_dict)
-            .sort(-Article.relevance_score)
-            .limit(top_n)
-            .to_list()
-        )
+        return await Article.find(filter_dict).sort(-Article.relevance_score).limit(top_n).to_list()
 
     async def get_articles_by_category(self, category: str, limit: int = 10) -> list[Article]:
         """Get articles matching a specific AI category."""
@@ -211,9 +215,10 @@ class ArticleRepository:
         """Mark articles as digested using bulk update."""
         if not article_ids:
             return
-        await Article.find({"_id": {"$in": article_ids}}).update(
-            {"$set": {"is_digested": True}}
-        )
+        object_ids = _to_object_ids(article_ids)
+        if not object_ids:
+            return
+        await Article.find({"_id": {"$in": object_ids}}).update({"$set": {"is_digested": True}})
 
     async def get_duplicate(
         self, title: str, url: str, window_hours: int = 48
@@ -269,9 +274,8 @@ class DigestRepository:
 
         if article_ids:
             # Bulk fetch articles
-            articles = await Article.find(
-                {"_id": {"$in": article_ids}}
-            ).to_list()
+            object_ids = _to_object_ids(article_ids)
+            articles = await Article.find({"_id": {"$in": object_ids}}).to_list()
             article_map = {str(a.id): a for a in articles}
             for i, article_id in enumerate(article_ids):
                 article = article_map.get(article_id)
@@ -311,9 +315,4 @@ class DigestRepository:
 
     async def get_recent_digests(self, limit: int = 10) -> list[Digest]:
         """Get the most recent digests."""
-        return (
-            await Digest.find()
-            .sort(-Digest.created_at)
-            .limit(limit)
-            .to_list()
-        )
+        return await Digest.find().sort(-Digest.created_at).limit(limit).to_list()

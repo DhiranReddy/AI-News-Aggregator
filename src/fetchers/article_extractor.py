@@ -26,9 +26,7 @@ class ArticleExtractor:
             Extracted text content, or None if extraction fails.
         """
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout, follow_redirects=True
-            ) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as client:
                 response = await client.get(
                     url,
                     headers={
@@ -82,9 +80,7 @@ class ArticleExtractor:
         result = {"content": None, "title": None, "author": None, "date": None, "description": None}
 
         try:
-            async with httpx.AsyncClient(
-                timeout=self.timeout, follow_redirects=True
-            ) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as client:
                 response = await client.get(
                     url,
                     headers={
@@ -116,14 +112,22 @@ class ArticleExtractor:
                 with_metadata=True,
             )
             if extracted:
-                result["content"] = extracted.text.strip() if hasattr(extracted, "text") and extracted.text else None
+                result["content"] = (
+                    extracted.text.strip()
+                    if hasattr(extracted, "text") and extracted.text
+                    else None
+                )
                 if hasattr(extracted, "metadata") and extracted.metadata:
                     meta = extracted.metadata
                     result["title"] = getattr(meta, "title", None)
                     result["author"] = getattr(meta, "author", None)
                     result["date"] = getattr(meta, "date", None)
                     result["description"] = getattr(meta, "description", None)
-                if not result["content"] and isinstance(extracted, str) and len(extracted.strip()) > 50:
+                if (
+                    not result["content"]
+                    and isinstance(extracted, str)
+                    and len(extracted.strip()) > 50
+                ):
                     result["content"] = extracted.strip()
             return result
         except Exception as e:

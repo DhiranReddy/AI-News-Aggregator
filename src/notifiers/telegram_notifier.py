@@ -68,11 +68,13 @@ class TelegramNotifier(BaseNotifier):
         if summary:
             lines.append(f"<i>{self._truncate(summary, 700)}</i>")
 
-        lines.extend([
-            "",
-            "<b>Top Articles:</b>",
-            "",
-        ])
+        lines.extend(
+            [
+                "",
+                "<b>Top Articles:</b>",
+                "",
+            ]
+        )
 
         messages: list[str] = []
         current = "\n".join(lines)

@@ -89,15 +89,28 @@ class WebFetcher(BaseFetcher):
 
         return unique or [soup]  # Fallback to whole page
 
+    @staticmethod
+    def _select_one(el, *selectors):
+        """Try several CSS selectors and return the first match, else None."""
+        for sel in selectors:
+            found = el.select_one(sel)
+            if found:
+                return found
+        return None
+
     def _parse_article(self, article) -> FetchedItem:
         """Extract data from an article HTML element."""
-        # Find title
+        # Find title (tag names via find(), CSS selectors via select_one())
         title_el = (
             article.find("h1")
             or article.find("h2")
             or article.find("h3")
             or article.find("h4")
-            or article.find("[class*='title']")
+            or self._select_one(
+                article,
+                "[class*='title']",
+                "[class*='headline']",
+            )
             or article.find("a")
         )
         title = title_el.get_text(strip=True) if title_el else ""
@@ -120,12 +133,12 @@ class WebFetcher(BaseFetcher):
                 url = f"{parsed.scheme}://{parsed.netloc}{url}"
 
         # Find description/summary
-        desc_el = (
-            article.find("[class*='description']")
-            or article.find("[class*='summary']")
-            or article.find("[class*='excerpt']")
-            or article.find("p")
-        )
+        desc_el = self._select_one(
+            article,
+            "[class*='description']",
+            "[class*='summary']",
+            "[class*='excerpt']",
+        ) or article.find("p")
         summary = desc_el.get_text(strip=True) if desc_el else None
 
         # Find image
@@ -150,8 +163,10 @@ class WebFetcher(BaseFetcher):
             except Exception:
                 pass
 
-        # Find author
-        author_el = article.find("[class*='author']") or article.find("[rel='author']")
+        # Find author (rel attribute must be passed as a dict, not CSS selector)
+        author_el = self._select_one(article, "[class*='author']") or article.find(
+            "a", rel="author"
+        )
         author = author_el.get_text(strip=True) if author_el else None
 
         metadata = {
