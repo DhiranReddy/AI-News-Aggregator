@@ -3,6 +3,22 @@ import type { AuthContextType, UserProfile } from "./types";
 
 const BASE = "/api/v1";
 const STORAGE_KEY = "ai_news_token";
+const AUTH_CHECK_TIMEOUT_MS = 5000;
+
+async function checkSession(token: string): Promise<UserProfile> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), AUTH_CHECK_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${BASE}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error("Invalid token");
+    return response.json();
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
@@ -20,13 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (token) {
-      fetch(`${BASE}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error("Invalid token");
-          return res.json();
-        })
+      checkSession(token)
         .then((data: UserProfile) => setUser(data))
         .catch(() => {
           localStorage.removeItem(STORAGE_KEY);

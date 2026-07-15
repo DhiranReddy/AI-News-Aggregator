@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { PipelineStatus } from "../types";
+import type { PipelineRun, PipelineStatus } from "../types";
 
 export default function Pipeline() {
   const [status, setStatus] = useState<PipelineStatus | null>(null);
+  const [runs, setRuns] = useState<PipelineRun[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
     try {
-      setStatus(await api.pipelineStatus());
+      const [nextStatus, nextRuns] = await Promise.all([api.pipelineStatus(), api.pipelineRuns()]);
+      setStatus(nextStatus); setRuns(nextRuns);
     } catch (e) {
       setError(String(e));
     }
@@ -67,6 +69,7 @@ export default function Pipeline() {
           {running ? "Running…" : "Run pipeline now"}
         </button>
       </div>
+      <div className="pipeline-history"><div className="page-head"><h2>Recent station runs</h2></div>{runs.length === 0 ? <div className="empty">No scans recorded yet.</div> : <div className="run-list">{runs.map((run) => <div className="run-row" key={run.id}><span className={`run-state ${run.status}`}>{run.status}</span><div><b>{run.message || "Signal scan"}</b><small>Started {run.started_at ? new Date(run.started_at).toLocaleString() : "—"}</small></div><time>{run.finished_at ? `${run.fetched_articles} articles · ${run.digests_created} digests` : "In progress"}</time></div>)}</div>}</div>
     </div>
   );
 }

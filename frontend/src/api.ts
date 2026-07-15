@@ -5,6 +5,7 @@ import type {
   Interest,
   NotifierConfig,
   PipelineStatus,
+  PipelineRun,
   Source,
   UserProfile,
 } from "./types";
@@ -61,6 +62,8 @@ export const api = {
     const qs = params ? "?" + new URLSearchParams(params).toString() : "";
     return request<{ items: Article[]; total: number }>(`/articles${qs}`);
   },
+  articleFeedback: (id: string, direction: "more" | "less") =>
+    request<Article>(`/articles/${id}/feedback`, { method: "POST", body: JSON.stringify({ direction }) }),
 
   // Digests
   digests: () => request<Digest[]>("/digests?limit=20"),
@@ -75,6 +78,7 @@ export const api = {
 
   // Pipeline
   pipelineStatus: () => request<PipelineStatus>("/pipeline/status"),
+  pipelineRuns: () => request<PipelineRun[]>("/pipeline/runs"),
   runPipeline: () => request<PipelineStatus>("/pipeline/run", { method: "POST" }),
 
   // Notifier Config (per-user)

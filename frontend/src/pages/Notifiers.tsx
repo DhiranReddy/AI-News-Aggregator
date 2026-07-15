@@ -7,7 +7,8 @@ interface ChannelInfo {
   label: string;
   icon: string;
   description: string;
-  fields: { name: string; label: string; type: string; placeholder: string }[];
+  howItHelps: string;
+  fields: { name: string; label: string; type: string; placeholder: string; help: string }[];
 }
 
 const CHANNELS: ChannelInfo[] = [
@@ -16,9 +17,10 @@ const CHANNELS: ChannelInfo[] = [
     label: "Telegram",
     icon: "✈️",
     description: "Set up a Telegram bot and add your bot token and chat IDs.",
+    howItHelps: "Your brief arrives as a compact message with the top stories and source links.",
     fields: [
-      { name: "bot_token", label: "Bot Token", type: "password", placeholder: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" },
-      { name: "chat_ids", label: "Chat IDs (comma-separated)", type: "text", placeholder: "-100123456789, -100987654321" },
+      { name: "bot_token", label: "Bot Token", type: "password", placeholder: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11", help: "From @BotFather after creating your bot." },
+      { name: "chat_ids", label: "Chat IDs (comma-separated)", type: "text", placeholder: "-100123456789, -100987654321", help: "The person, group, or channel that should receive the brief." },
     ],
   },
   {
@@ -26,8 +28,9 @@ const CHANNELS: ChannelInfo[] = [
     label: "Slack",
     icon: "💬",
     description: "Create a Slack webhook in your workspace and paste the URL below.",
+    howItHelps: "Each finished digest is posted to your chosen Slack channel with rich article links.",
     fields: [
-      { name: "webhook_url", label: "Webhook URL", type: "password", placeholder: "https://hooks.slack.com/services/T00/B00/xxxxx" },
+      { name: "webhook_url", label: "Webhook URL", type: "password", placeholder: "https://hooks.slack.com/services/T00/B00/xxxxx", help: "Create an Incoming Webhook for the Slack channel where you want updates." },
     ],
   },
   {
@@ -35,8 +38,9 @@ const CHANNELS: ChannelInfo[] = [
     label: "Discord",
     icon: "🔊",
     description: "Create a Discord webhook in your server settings and paste the URL(s) below.",
+    howItHelps: "Posts an embedded digest to one or more Discord channels in your server.",
     fields: [
-      { name: "webhook_urls", label: "Webhook URL(s) (comma-separated)", type: "password", placeholder: "https://discord.com/api/webhooks/..." },
+      { name: "webhook_urls", label: "Webhook URL(s) (comma-separated)", type: "password", placeholder: "https://discord.com/api/webhooks/...", help: "Create webhooks in Server Settings → Integrations. Add multiple channels with commas." },
     ],
   },
 ];
@@ -155,6 +159,14 @@ export default function Notifiers() {
                     )}
                   </div>
                 </div>
+                <div className="notifier-purpose"><b>How it helps</b><span>{ch.howItHelps}</span></div>
+
+                {cfg && (
+                  <div className="configured-values">
+                    <span>Saved configuration</span>
+                    {ch.fields.map((field) => <div key={field.name}><b>{field.label}:</b> <code>{formatValue(cfg.config_data[field.name])}</code></div>)}
+                  </div>
+                )}
 
                 {cfg && (
                   <div className="notifier-actions">
@@ -239,6 +251,7 @@ function NotifierForm({
             placeholder={field.placeholder}
             required
           />
+          <small className="field-help">{field.help}{typeof initialData[field.name] === "string" && String(initialData[field.name]).includes("****") ? " Leave this unchanged to keep the saved secret." : ""}</small>
         </div>
       ))}
       <div className="notifier-form-actions">
@@ -251,4 +264,10 @@ function NotifierForm({
       </div>
     </form>
   );
+}
+
+function formatValue(value: unknown): string {
+  if (Array.isArray(value)) return value.join(", ");
+  if (typeof value === "string" && value) return value;
+  return "Not provided";
 }

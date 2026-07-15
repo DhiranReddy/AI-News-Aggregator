@@ -17,11 +17,13 @@ export interface Article {
   title: string;
   url: string;
   ai_summary?: string | null;
+  ai_categories?: string[];
   summary?: string | null;
   source_name?: string | null;
   author?: string | null;
   published_at?: string | null;
   relevance_score: number;
+  feedback_score?: number;
   image_url?: string | null;
 }
 
@@ -56,6 +58,16 @@ export interface PipelineStatus {
   status: string;
   last_run?: string | null;
   message?: string | null;
+}
+
+export interface PipelineRun {
+  id: string;
+  status: string;
+  message?: string | null;
+  fetched_articles: number;
+  digests_created: number;
+  started_at?: string | null;
+  finished_at?: string | null;
 }
 
 export interface NotifierStatus {
