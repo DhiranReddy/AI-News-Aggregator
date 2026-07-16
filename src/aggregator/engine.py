@@ -21,7 +21,7 @@ class AggregationEngine:
         self.interests = get_user_interests()
         self.min_relevance_score = config.app.min_relevance_score
 
-    async def load_interests(self) -> list[dict]:
+    async def load_interests(self, user_id: str | None = None) -> list[dict]:
         """Load interests from the database, falling back to YAML config.
 
         DB-backed interests (managed via the API/UI) take precedence when present;
@@ -31,7 +31,10 @@ class AggregationEngine:
         try:
             from src.db.models import Interest
 
-            db_interests = await Interest.find({"enabled": True}).to_list()
+            query: dict = {"enabled": True}
+            if user_id is not None:
+                query["user_id"] = user_id
+            db_interests = await Interest.find(query).to_list()
             if db_interests:
                 self.interests = [
                     {

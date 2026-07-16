@@ -2,16 +2,28 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { PipelineRun, PipelineStatus } from "../types";
 
+const STATUS_LABELS: Record<string, { label: string; className: string }> = {
+  running: { label: "Scanning", className: "run-state running" },
+  success: { label: "Completed", className: "run-state success" },
+  failed: { label: "Failed", className: "run-state failed" },
+  idle: { label: "Idle", className: "run-state" },
+};
+
 export default function Pipeline() {
   const [status, setStatus] = useState<PipelineStatus | null>(null);
   const [runs, setRuns] = useState<PipelineRun[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expandedRun, setExpandedRun] = useState<string | null>(null);
 
   async function load() {
     try {
-      const [nextStatus, nextRuns] = await Promise.all([api.pipelineStatus(), api.pipelineRuns()]);
-      setStatus(nextStatus); setRuns(nextRuns);
+      const [nextStatus, nextRuns] = await Promise.all([
+        api.pipelineStatus(),
+        api.pipelineRuns(),
+      ]);
+      setStatus(nextStatus);
+      setRuns(nextRuns);
     } catch (e) {
       setError(String(e));
     }
@@ -36,40 +48,195 @@ export default function Pipeline() {
     }
   }
 
+  const runStatus = STATUS_LABELS[status?.status || "idle"] || STATUS_LABELS.idle;
+
   return (
     <div>
       <div className="page-head">
-        <h2>Pipeline</h2>
+        <h2>Signal Engine</h2>
+        <button
+          className="scan-button"
+          onClick={run}
+          disabled={running || status?.status === "running"}
+        >
+          {running || status?.status === "running" ? "Scanning…" : "↻ Scan now"}
+        </button>
       </div>
 
       {error && <p className="muted">{error}</p>}
 
-      <div className="card" style={{ marginBottom: 28 }}>
-        <div className="status-bar">
-          <div className="stat">
-            <div className="num">{status?.status ?? "—"}</div>
-            <div className="lbl">Status</div>
-          </div>
-          <div className="stat">
-            <div className="num">
-              {status?.last_run ? new Date(status.last_run).toLocaleString() : "—"}
-            </div>
-            <div className="lbl">Last run</div>
+      {/* Status card */}
+      <div className="engine-status-bar" style={{ marginBottom: 28 }}>
+        <div className="engine-stat">
+          <span className={`engine-dot ${status?.status || "idle"}`} />
+          <div>
+            <div className="engine-stat-value">{runStatus.label}</div>
+            <div className="engine-stat-label">Engine status</div>
           </div>
         </div>
-
-        {status?.message && <p className="muted" style={{ marginTop: 12 }}>{status.message}</p>}
-
-        <button
-          className="btn primary"
-          onClick={run}
-          disabled={running}
-          style={{ marginTop: 16 }}
-        >
-          {running ? "Running…" : "Run pipeline now"}
-        </button>
+        <div className="engine-stat">
+          <div>
+            <div className="engine-stat-value">
+              {status?.last_run
+                ? new Date(status.last_run).toLocaleString()
+                : "No scan yet"}
+            </div>
+            <div className="engine-stat-label">Last scan</div>
+          </div>
+        </div>
+        <div className="engine-stat">
+          <div>
+            <div className="engine-stat-value">
+              {runs.reduce((sum, r) => sum + r.fetched_articles, 0)}
+            </div>
+            <div className="engine-stat-label">Articles fetched (all time)</div>
+          </div>
+        </div>
+        <div className="engine-stat">
+          <div>
+            <div className="engine-stat-value">
+              {runs.reduce((sum, r) => sum + r.digests_created, 0)}
+            </div>
+            <div className="engine-stat-label">Digests created (all time)</div>
+          </div>
+        </div>
       </div>
-      <div className="pipeline-history"><div className="page-head"><h2>Recent station runs</h2></div>{runs.length === 0 ? <div className="empty">No scans recorded yet.</div> : <div className="run-list">{runs.map((run) => <div className="run-row" key={run.id}><span className={`run-state ${run.status}`}>{run.status}</span><div><b>{run.message || "Signal scan"}</b><small>Started {run.started_at ? new Date(run.started_at).toLocaleString() : "—"}</small></div><time>{run.finished_at ? `${run.fetched_articles} articles · ${run.digests_created} digests` : "In progress"}</time></div>)}</div>}</div>
+
+      {status?.message && (
+        <div className="notice" role="status">
+          {status.message}
+        </div>
+      )}
+
+      {/* Run history */}
+      <div className="pipeline-history">
+        <div className="page-head">
+          <h2>Scan history</h2>
+        </div>
+
+        {runs.length === 0 ? (
+          <div className="empty">No scans recorded yet. Click "Scan now" to begin.</div>
+        ) : (
+          <div className="run-list">
+            {runs.map((run) => {
+              const st = STATUS_LABELS[run.status] || STATUS_LABELS.idle;
+              const isExpanded = expandedRun === run.id;
+              return (
+                <div key={run.id}>
+                  <div
+                    className="run-row"
+                    onClick={() => setExpandedRun(isExpanded ? null : run.id)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    <span className={st.className}>{st.label}</span>
+                    <div>
+                      <b>{run.message || "Signal scan"}</b>
+                      <small>
+                        Started{" "}
+                        {run.started_at
+                          ? new Date(run.started_at).toLocaleString()
+                          : "—"}
+                      </small>
+                    </div>
+                    <time>
+                      {run.fetched_articles > 0
+                        ? `${run.fetched_articles} articles · ${run.digests_created} digests`
+                        : run.status === "running"
+                        ? "In progress"
+                        : "No articles"}
+                    </time>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="run-detail">
+                      <div className="run-detail-grid">
+                        <div className="run-detail-stat">
+                          <b>{run.fetched_articles}</b>
+                          <span>Articles fetched</span>
+                        </div>
+                        <div className="run-detail-stat">
+                          <b>{run.summarized_articles}</b>
+                          <span>Summarized</span>
+                        </div>
+                        <div className="run-detail-stat">
+                          <b>{run.summarizer_failures}</b>
+                          <span>Summarizer failures</span>
+                        </div>
+                        <div className="run-detail-stat">
+                          <b>{run.digests_created}</b>
+                          <span>Digests created</span>
+                        </div>
+                      </div>
+
+                      {run.source_results && run.source_results.length > 0 && (
+                        <div className="run-detail-section">
+                          <h4>Per-source results</h4>
+                          <table className="run-detail-table">
+                            <thead>
+                              <tr>
+                                <th>Source</th>
+                                <th>Articles</th>
+                                <th>Error</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {run.source_results.map((sr, i) => (
+                                <tr key={i}>
+                                  <td>
+                                    <strong>{sr.source_name}</strong>
+                                  </td>
+                                  <td>{sr.item_count}</td>
+                                  <td>
+                                    {sr.error ? (
+                                      <span className="error-text">
+                                        {sr.error}
+                                      </span>
+                                    ) : (
+                                      <span className="ok-text">OK</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {run.skipped && run.skipped.length > 0 && (
+                        <div className="run-detail-section">
+                          <h4>
+                            Skipped articles ({run.skipped.length})
+                          </h4>
+                          <div className="skipped-list">
+                            {run.skipped.slice(0, 20).map((sk, i) => (
+                              <div className="skipped-item" key={i}>
+                                <span className="skipped-title">
+                                  {sk.title}
+                                </span>
+                                <span className="skipped-reason">
+                                  {sk.reason}
+                                </span>
+                                <span className="skipped-source">
+                                  {sk.source}
+                                </span>
+                              </div>
+                            ))}
+                            {run.skipped.length > 20 && (
+                              <div className="skipped-more">
+                                …and {run.skipped.length - 20} more
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

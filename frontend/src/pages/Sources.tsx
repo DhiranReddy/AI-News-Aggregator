@@ -5,13 +5,14 @@ import type { Source } from "../types";
 export default function Sources() {
   const [sources, setSources] = useState<Source[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     name: "",
     source_type: "rss",
     url: "",
     categories: "",
   });
-  const [error, setError] = useState<string | null>(null);
 
   async function load() {
     try {
@@ -23,9 +24,7 @@ export default function Sources() {
     }
   }
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -35,13 +34,11 @@ export default function Sources() {
         name: form.name,
         source_type: form.source_type,
         url: form.url,
-        categories: form.categories
-          .split(",")
-          .map((c) => c.trim())
-          .filter(Boolean),
+        categories: form.categories.split(",").map((c) => c.trim()).filter(Boolean),
         enabled: true,
       });
       setForm({ name: "", source_type: "rss", url: "", categories: "" });
+      setShowForm(false);
       await load();
     } catch (e) {
       setError(String(e));
@@ -58,113 +55,157 @@ export default function Sources() {
     await load();
   }
 
+  const healthColor = (status?: string) => {
+    if (status === "healthy") return "ok";
+    if (status === "unhealthy") return "bad";
+    return "warn";
+  };
+
+  const healthyCount = sources.filter((s) => s.health_status === "healthy").length;
+  const unhealthyCount = sources.filter((s) => s.health_status === "unhealthy").length;
+  const totalArticles = sources.reduce((sum, s) => sum + (s.last_item_count || 0), 0);
+
   return (
     <div>
-      <div className="page-head">
+      <div className="sources-header">
         <h2>Sources</h2>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span className="pill ok">{healthyCount} healthy</span>
+          {unhealthyCount > 0 && (
+            <span className="pill bad">{unhealthyCount} unhealthy</span>
+          )}
+          <span className="pill" style={{ background: "#edf2df" }}>
+            {totalArticles} articles
+          </span>
+          <button className="scan-button" onClick={() => setShowForm(!showForm)}>
+            {showForm ? "Cancel" : "+ Add source"}
+          </button>
+        </div>
       </div>
 
       {error && <p className="muted">{error}</p>}
 
-      <div className="card" style={{ marginBottom: 28 }}>
-        <form onSubmit={add} className="row">
-          <div className="field" style={{ flex: 2, marginBottom: 0 }}>
-            <label>Name</label>
-            <input
-              className="input"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
-          </div>
-          <div className="field" style={{ flex: 1, marginBottom: 0 }}>
-            <label>Type</label>
-            <select
-              className="input"
-              value={form.source_type}
-              onChange={(e) => setForm({ ...form, source_type: e.target.value })}
-            >
-              <option value="rss">RSS</option>
-              <option value="youtube">YouTube</option>
-              <option value="web">Web</option>
-            </select>
-          </div>
-          <div className="field" style={{ flex: 3, marginBottom: 0 }}>
-            <label>URL</label>
-            <input
-              className="input"
-              value={form.url}
-              onChange={(e) => setForm({ ...form, url: e.target.value })}
-              required
-            />
-          </div>
-          <div className="field" style={{ flex: 2, marginBottom: 0 }}>
-            <label>Categories (comma-separated)</label>
-            <input
-              className="input"
-              value={form.categories}
-              onChange={(e) => setForm({ ...form, categories: e.target.value })}
-            />
-          </div>
-          <button className="btn primary" type="submit" style={{ marginTop: 18 }}>
-            Add source
-          </button>
-        </form>
-      </div>
+      {showForm && (
+        <div className="card" style={{ marginBottom: 28 }}>
+          <form onSubmit={add} className="row" style={{ flexWrap: "wrap" }}>
+            <div className="field" style={{ flex: 2, marginBottom: 0 }}>
+              <label>Name</label>
+              <input
+                className="input"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                required
+              />
+            </div>
+            <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+              <label>Type</label>
+              <select
+                className="input"
+                value={form.source_type}
+                onChange={(e) => setForm({ ...form, source_type: e.target.value })}
+              >
+                <option value="rss">RSS</option>
+                <option value="youtube">YouTube</option>
+                <option value="web">Web</option>
+              </select>
+            </div>
+            <div className="field" style={{ flex: 3, marginBottom: 0 }}>
+              <label>URL</label>
+              <input
+                className="input"
+                value={form.url}
+                onChange={(e) => setForm({ ...form, url: e.target.value })}
+                required
+              />
+            </div>
+            <div className="field" style={{ flex: 2, marginBottom: 0 }}>
+              <label>Categories</label>
+              <input
+                className="input"
+                value={form.categories}
+                onChange={(e) => setForm({ ...form, categories: e.target.value })}
+                placeholder="tech, ai, research"
+              />
+            </div>
+            <button className="btn primary" type="submit" style={{ marginTop: 18, height: 38 }}>
+              Add source
+            </button>
+          </form>
+        </div>
+      )}
 
       {loading ? (
         <p className="muted">Loading…</p>
       ) : sources.length === 0 ? (
         <div className="empty">No sources configured yet.</div>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Type</th>
-              <th>Health</th>
-              <th>Enabled</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {sources.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  <strong>{s.name}</strong>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {s.url}
-                  </div>
-                </td>
-                <td>{s.source_type}</td>
-                <td>
-                  <span
-                    className={`pill ${
-                      s.health_status === "healthy"
-                        ? "ok"
-                        : s.health_status === "unhealthy"
-                        ? "bad"
-                        : "warn"
-                    }`}
-                  >
-                    {s.health_status || "unknown"}
+        <div className="source-grid">
+          {sources.map((s) => (
+            <div
+              className="source-card"
+              key={s.id}
+              style={{ opacity: s.enabled ? 1 : 0.5 }}
+            >
+              <div className="source-card-top">
+                <div>
+                  <h3>{s.name}</h3>
+                  <div className="source-url">{s.url}</div>
+                </div>
+                <span className={`pill ${healthColor(s.health_status)}`}>
+                  {s.health_status || "unknown"}
+                </span>
+              </div>
+
+              <div className="source-categories">
+                {(s.categories || []).map((cat) => (
+                  <span key={cat}>{cat}</span>
+                ))}
+              </div>
+
+              <div className="source-meta">
+                <span>Type: {s.source_type}</span>
+                {s.last_item_count !== undefined && s.last_item_count > 0 && (
+                  <span>{s.last_item_count} items in last fetch</span>
+                )}
+                {s.last_fetch_at ? (
+                  <span>Last fetch: {formatRelativeTime(s.last_fetch_at)}</span>
+                ) : (
+                  <span>Never fetched</span>
+                )}
+                {s.last_error && (
+                  <span className="error-text" title={s.last_error}>
+                    Error: {s.last_error.substring(0, 60)}
+                    {s.last_error.length > 60 ? "…" : ""}
                   </span>
-                </td>
-                <td>
-                  <button className="btn" onClick={() => toggle(s)}>
-                    {s.enabled ? "Enabled" : "Disabled"}
-                  </button>
-                </td>
-                <td>
-                  <button className="btn" onClick={() => remove(s.id)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                )}
+              </div>
+
+              <div className="source-actions">
+                <button className="btn" onClick={() => toggle(s)}>
+                  {s.enabled ? "Disable" : "Enable"}
+                </button>
+                <button className="btn" onClick={() => remove(s.id)}>
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
+}
+
+function formatRelativeTime(dateStr: string): string {
+  const now = Date.now();
+  const then = new Date(dateStr).getTime();
+  if (isNaN(then)) return dateStr;
+  const diffMs = now - then;
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return "just now";
+  if (diffMin < 60) return `${diffMin} min ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `${diffDay}d ago`;
 }
