@@ -78,8 +78,13 @@ export const api = {
 
   // Pipeline
   pipelineStatus: () => request<PipelineStatus>("/pipeline/status"),
-  pipelineRuns: () => request<PipelineRun[]>("/pipeline/runs"),
+  pipelineRuns: (params?: Record<string, string>) => {
+    const qs = params ? "?" + new URLSearchParams(params).toString() : "";
+    return request<PipelineRun[]>(`/pipeline/runs${qs}`);
+  },
+  pipelineRunDetail: (id: string) => request<PipelineRun>(`/pipeline/runs/${id}`),
   runPipeline: () => request<PipelineStatus>("/pipeline/run", { method: "POST" }),
+  previewPipeline: () => request<{ digests: unknown[]; count: number }>("/pipeline/preview", { method: "POST" }),
 
   // Notifier Config (per-user)
   notifierConfigs: () => request<NotifierConfig[]>("/notifier-config"),
@@ -95,4 +100,24 @@ export const api = {
     request<{ status: string; message: string }>(`/notifier-config/test/${channel}`, {
       method: "POST",
     }),
+
+  // Evaluation
+  qualityReport: () => request<unknown>("/evaluate/report"),
+  sampleArticles: (limit?: number, category?: string) => {
+    const params = new URLSearchParams();
+    if (limit) params.set("limit", String(limit));
+    if (category) params.set("category", category);
+    return request<unknown[]>(`/evaluate/articles?${params}`);
+  },
+  nearDuplicates: (limit?: number) => {
+    const params = new URLSearchParams();
+    if (limit) params.set("limit", String(limit));
+    return request<unknown[]>(`/evaluate/duplicates?${params}`);
+  },
+  topicCoverage: (keywords?: string, sampleSize?: number) => {
+    const params = new URLSearchParams();
+    if (keywords) params.set("keywords", keywords);
+    if (sampleSize) params.set("sample_size", String(sampleSize));
+    return request<unknown>(`/evaluate/topics?${params}`);
+  },
 };

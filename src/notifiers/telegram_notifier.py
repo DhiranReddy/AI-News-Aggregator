@@ -16,8 +16,12 @@ class TelegramNotifier(BaseNotifier):
 
     MAX_MESSAGE_LENGTH = 3900
 
+    def __init__(self, bot_token: str | None = None, chat_ids: list[str] | None = None):
+        self.bot_token = bot_token if bot_token is not None else config.telegram.bot_token
+        self.chat_ids = chat_ids if chat_ids is not None else config.telegram.chat_ids
+
     def is_configured(self) -> bool:
-        return bool(config.telegram.bot_token and config.telegram.chat_ids)
+        return bool(self.bot_token and self.chat_ids)
 
     async def send_digest(self, digest_data: dict) -> bool:
         """Send a digest as a formatted Telegram message."""
@@ -29,10 +33,10 @@ class TelegramNotifier(BaseNotifier):
         success = True
 
         async with httpx.AsyncClient(timeout=15.0) as client:
-            for chat_id in config.telegram.chat_ids:
+            for chat_id in self.chat_ids:
                 for message in messages:
                     try:
-                        url = f"https://api.telegram.org/bot{config.telegram.bot_token}/sendMessage"
+                        url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
                         payload = {
                             "chat_id": chat_id,
                             "text": message,

@@ -10,6 +10,9 @@ export interface Source {
   health_status?: string;
   last_item_count?: number;
   last_error?: string | null;
+  last_fetch_at?: string | null;
+  last_success_at?: string | null;
+  created_at?: string | null;
 }
 
 export interface Article {
@@ -65,7 +68,11 @@ export interface PipelineRun {
   status: string;
   message?: string | null;
   fetched_articles: number;
+  summarized_articles: number;
+  summarizer_failures: number;
   digests_created: number;
+  source_results: { source_name: string; item_count: number; error?: string | null; timestamp?: string }[];
+  skipped: { title: string; reason: string; source: string }[];
   started_at?: string | null;
   finished_at?: string | null;
 }

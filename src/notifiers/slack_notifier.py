@@ -13,8 +13,11 @@ logger = logging.getLogger(__name__)
 class SlackNotifier(BaseNotifier):
     """Send digest messages via Slack webhooks."""
 
+    def __init__(self, webhook_url: str | None = None):
+        self.webhook_url = webhook_url if webhook_url is not None else config.slack.webhook_url
+
     def is_configured(self) -> bool:
-        return bool(config.slack.webhook_url)
+        return bool(self.webhook_url)
 
     async def send_digest(self, digest_data: dict) -> bool:
         """Send a digest as a Slack message with blocks."""
@@ -33,7 +36,7 @@ class SlackNotifier(BaseNotifier):
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 response = await client.post(
-                    config.slack.webhook_url,  # type: ignore[arg-type]
+                    self.webhook_url,  # type: ignore[arg-type]
                     json=payload,
                 )
                 response.raise_for_status()

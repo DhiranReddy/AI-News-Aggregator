@@ -13,8 +13,13 @@ logger = logging.getLogger(__name__)
 class DiscordNotifier(BaseNotifier):
     """Send digest messages via Discord webhooks."""
 
+    def __init__(self, webhook_urls: list[str] | None = None):
+        self.webhook_urls = (
+            webhook_urls if webhook_urls is not None else config.discord.webhook_urls
+        )
+
     def is_configured(self) -> bool:
-        return bool(config.discord.webhook_urls)
+        return bool(self.webhook_urls)
 
     async def send_digest(self, digest_data: dict) -> bool:
         """Send a digest as a Discord embed."""
@@ -26,7 +31,7 @@ class DiscordNotifier(BaseNotifier):
         success = True
 
         async with httpx.AsyncClient(timeout=15.0) as client:
-            for webhook_url in config.discord.webhook_urls:
+            for webhook_url in self.webhook_urls:
                 try:
                     payload = {
                         "username": "AI News Aggregator",
