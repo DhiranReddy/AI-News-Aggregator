@@ -13,14 +13,34 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/sources", tags=["Sources"])
 
 
+def _source_response(source) -> SourceResponse:
+    return SourceResponse(
+        id=str(source.id),
+        name=source.name,
+        source_type=source.source_type,
+        url=source.url,
+        categories=source.categories or [],
+        enabled=source.enabled,
+        freshness_hours=source.freshness_hours,
+        trust_weight=source.trust_weight,
+        require_published_date=source.require_published_date,
+        last_fetch_at=str(source.last_fetch_at) if source.last_fetch_at else None,
+        last_success_at=str(source.last_success_at) if source.last_success_at else None,
+        last_error=source.last_error,
+        last_item_count=source.last_item_count or 0,
+        created_at=str(source.created_at) if source.created_at else None,
+        health_status=source.health_status,
+    )
+
+
 @router.get("", response_model=list[SourceResponse])
 async def list_sources(enabled: bool = None):
     """List all sources, optionally filtered by enabled status."""
     repo = SourceRepository()
+    all_sources = await repo.list_sources()
     if enabled is not None:
-        all_sources = await repo.list_sources()
-        return [s for s in all_sources if s.enabled == enabled]
-    return await repo.list_sources()
+        all_sources = [s for s in all_sources if s.enabled == enabled]
+    return [_source_response(s) for s in all_sources]
 
 
 @router.get("/{source_id}", response_model=SourceResponse)
@@ -30,7 +50,7 @@ async def get_source(source_id: str):
     source = await repo.get_source_by_id(source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
-    return source
+    return _source_response(source)
 
 
 @router.post("", response_model=SourceResponse, status_code=201)
@@ -40,7 +60,7 @@ async def create_source(source: SourceCreate):
     existing = await repo.get_source_by_url(source.url)
     if existing:
         raise HTTPException(status_code=409, detail="Source with this URL already exists")
-    return await repo.upsert_source(
+    created = await repo.upsert_source(
         name=source.name,
         source_type=source.source_type,
         url=source.url,
@@ -50,6 +70,7 @@ async def create_source(source: SourceCreate):
         trust_weight=source.trust_weight,
         require_published_date=source.require_published_date,
     )
+    return _source_response(created)
 
 
 @router.put("/{source_id}", response_model=SourceResponse)
@@ -69,7 +90,7 @@ async def update_source(source_id: str, source: SourceUpdate):
     if data:
         await existing.update({"$set": data})
         existing = await repo.get_source_by_id(source_id)
-    return existing
+    return _source_response(existing)
 
 
 @router.delete("/{source_id}", status_code=204)

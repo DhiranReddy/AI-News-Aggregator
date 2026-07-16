@@ -4,11 +4,11 @@ import logging
 from typing import Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 
 from src.api.schemas import DigestResponse
 from src.api.state import _fetch_linked_document
-from src.db.models import Digest, DigestArticle
+from src.db.models import Digest, DigestArticle, User
 from src.db.repository import DigestRepository
 
 logger = logging.getLogger(__name__)
@@ -45,6 +45,7 @@ async def _build_digest_response(digest) -> DigestResponse:
         title=digest.title,
         summary=digest.summary,
         category=digest.category,
+        user_id=digest.user_id,
         article_count=digest.article_count or 0,
         sent_via=digest.sent_via or [],
         sent_at=str(digest.sent_at) if digest.sent_at else None,
@@ -53,11 +54,27 @@ async def _build_digest_response(digest) -> DigestResponse:
     )
 
 
+async def _optional_user_id(authorization: str = Header("")) -> str | None:
+    if not authorization.startswith("Bearer "):
+        return None
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        return None
+    user = await User.find_one({"api_token": token})
+    return str(user.id) if user else None
+
+
 @router.get("", response_model=list[DigestResponse])
-async def list_digests(limit: int = Query(10, ge=1, le=50)):
+async def list_digests(
+    limit: int = Query(10, ge=1, le=50),
+    authorization: str = Header(""),
+):
     """List recent digests."""
     repo = DigestRepository()
-    digests = await repo.get_recent_digests(limit=limit)
+    digests = await repo.get_recent_digests(
+        limit=limit,
+        user_id=await _optional_user_id(authorization),
+    )
     return [await _build_digest_response(d) for d in digests]
 
 

@@ -28,6 +28,21 @@ def _mask_sensitive(data: dict) -> dict:
     return masked
 
 
+def _merge_config_data(existing: dict, incoming: dict) -> dict:
+    """Keep stored secrets when the UI submits their masked display value on edit."""
+    merged = dict(existing)
+    for key, value in incoming.items():
+        if key in {"bot_token", "webhook_url", "webhook_urls"}:
+            if isinstance(value, str) and "****" in value:
+                continue
+            if isinstance(value, list) and any(
+                isinstance(item, str) and "****" in item for item in value
+            ):
+                continue
+        merged[key] = value
+    return merged
+
+
 @router.get("", response_model=list[NotifierConfigResponse])
 async def list_notifier_configs(user: User = Depends(get_current_user)):
     """List all notifier configurations for the current user."""
@@ -53,7 +68,10 @@ async def get_notifier_config(channel: str, user: User = Depends(get_current_use
         {"user_id": str(user.id), "channel": channel}
     )
     if not config:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notifier config not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Notifier config not found",
+        )
     return NotifierConfigResponse(
         id=str(config.id),
         user_id=config.user_id,
@@ -79,7 +97,7 @@ async def upsert_notifier_config(
         {"user_id": str(user.id), "channel": channel}
     )
     if existing:
-        existing.config_data = req.config_data
+        existing.config_data = _merge_config_data(existing.config_data, req.config_data)
         existing.enabled = req.enabled
         await existing.save()
         config = existing
@@ -111,7 +129,10 @@ async def delete_notifier_config(channel: str, user: User = Depends(get_current_
         {"user_id": str(user.id), "channel": channel}
     )
     if not config:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notifier config not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Notifier config not found",
+        )
     await config.delete()
     logger.info("Notifier config %s deleted for user %s", channel, user.email)
 
@@ -123,7 +144,10 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
         {"user_id": str(user.id), "channel": channel}
     )
     if not config:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notifier config not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Notifier config not found",
+        )
     if not config.enabled:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Notifier is disabled")
 
@@ -140,12 +164,18 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
                     url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
                     payload = {
                         "chat_id": chat_id,
-                        "text": "🧪 *Test message* from AI News Aggregator!\n\nYour Telegram notifier is working correctly.",
+                        "text": (
+                            "🧪 *Test message* from AI News Aggregator!\n\n"
+                            "Your Telegram notifier is working correctly."
+                        ),
                         "parse_mode": "Markdown",
                     }
                     resp = await client.post(url, json=payload)
                     if resp.is_error:
-                        raise HTTPException(status_code=400, detail=f"Telegram error: {resp.text[:300]}")
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Telegram error: {resp.text[:300]}",
+                        )
 
         elif channel == "slack":
             import httpx
@@ -153,7 +183,10 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
             if not webhook_url:
                 raise HTTPException(status_code=400, detail="Missing webhook_url")
             payload = {
-                "text": "🧪 Test message from AI News Aggregator!\n\nYour Slack notifier is working correctly.",
+                "text": (
+                    "🧪 Test message from AI News Aggregator!\n\n"
+                    "Your Slack notifier is working correctly."
+                ),
             }
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(webhook_url, json=payload)
@@ -165,7 +198,10 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
             if not webhook_urls:
                 raise HTTPException(status_code=400, detail="Missing webhook_urls")
             payload = {
-                "content": "🧪 **Test message** from AI News Aggregator!\n\nYour Discord notifier is working correctly.",
+                "content": (
+                    "🧪 **Test message** from AI News Aggregator!\n\n"
+                    "Your Discord notifier is working correctly."
+                ),
             }
             async with httpx.AsyncClient(timeout=15.0) as client:
                 for webhook_url in webhook_urls:

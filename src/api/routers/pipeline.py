@@ -1,16 +1,18 @@
-"""Pipeline control endpoints (status, run, preview)."""
+"""Pipeline control endpoints (status, run, preview) with observability."""
 
 import logging
+from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 
-from src.api.schemas import PipelineStatus
+from src.api.schemas import PipelineRunResponse, PipelineStatus
 from src.api.state import (
     is_pipeline_running,
     pipeline_status,
     set_pipeline_result,
     set_pipeline_running,
 )
+from src.db.models import PipelineRun, utcnow
 from src.pipeline import NewsPipeline
 
 logger = logging.getLogger(__name__)
@@ -24,27 +26,109 @@ async def get_pipeline_status():
     return PipelineStatus(status=status, last_run=last_run, message=message)
 
 
+async def _run_pipeline_in_background(run_id: str) -> None:
+    """Run outside the request lifecycle so scans do not time out the client."""
+    try:
+        pipeline = NewsPipeline()
+        result = await pipeline.run_once()
+        message = (
+            f"Pipeline completed: {result['fetched_articles']} articles, "
+            f"{result['digests_created']} digests"
+        )
+        set_pipeline_result(True, message)
+        run = await PipelineRun.get(run_id)
+        if run:
+            run.status = "success"
+            run.message = message
+            run.fetched_articles = result.get("fetched_articles", 0)
+            run.digests_created = result.get("digests_created", 0)
+            run.finished_at = utcnow()
+            await run.save()
+    except Exception as e:  # noqa: BLE001
+        set_pipeline_result(False, str(e))
+        run = await PipelineRun.get(run_id)
+        if run:
+            run.status = "failed"
+            run.message = str(e)[:1000]
+            run.finished_at = utcnow()
+            await run.save()
+        logger.exception("Pipeline run failed")
+
+
 @router.post("/run", response_model=PipelineStatus)
-async def trigger_pipeline():
-    """Trigger the news aggregation pipeline manually."""
+async def trigger_pipeline(background_tasks: BackgroundTasks):
+    """Queue a news scan and return immediately with its running status."""
     if is_pipeline_running():
         raise HTTPException(status_code=409, detail="Pipeline is already running")
 
     set_pipeline_running()
-    try:
-        pipeline = NewsPipeline()
-        await pipeline.run_once()
-        set_pipeline_result(True, "Pipeline completed successfully")
-    except Exception as e:  # noqa: BLE001
-        set_pipeline_result(False, str(e))
-        logger.exception("Pipeline run failed")
-
-    status, last_run, message = pipeline_status()
-    return PipelineStatus(status=status, last_run=last_run, message=message)
+    run = PipelineRun()
+    await run.insert()
+    background_tasks.add_task(_run_pipeline_in_background, str(run.id))
+    return PipelineStatus(
+        status="running",
+        last_run=str(run.started_at),
+        message=f"Run {run.id} started",
+    )
 
 
-@router.post("/preview", response_model=list[dict])
+@router.get("/runs", response_model=list[PipelineRunResponse])
+async def list_pipeline_runs(
+    limit: int = Query(12, ge=1, le=50),
+    status_filter: Optional[str] = Query(None, alias="status"),
+):
+    """Return recent persistent scan records for the UI and operations review."""
+    query: dict = {}
+    if status_filter:
+        query["status"] = status_filter
+    runs = (
+        await PipelineRun.find(query)
+        .sort(-PipelineRun.started_at)
+        .limit(limit)
+        .to_list()
+    )
+    return [
+        PipelineRunResponse(
+            id=str(run.id),
+            status=run.status,
+            message=run.message,
+            fetched_articles=run.fetched_articles,
+            summarized_articles=run.summarized_articles,
+            summarizer_failures=run.summarizer_failures,
+            digests_created=run.digests_created,
+            source_results=run.source_results or [],
+            skipped=run.skipped or [],
+            started_at=str(run.started_at) if run.started_at else None,
+            finished_at=str(run.finished_at) if run.finished_at else None,
+        )
+        for run in runs
+    ]
+
+
+@router.get("/runs/{run_id}", response_model=PipelineRunResponse)
+async def get_pipeline_run_detail(run_id: str):
+    """Return detailed telemetry for a single pipeline run."""
+    run = await PipelineRun.get(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+    return PipelineRunResponse(
+        id=str(run.id),
+        status=run.status,
+        message=run.message,
+        fetched_articles=run.fetched_articles,
+        summarized_articles=run.summarized_articles,
+        summarizer_failures=run.summarizer_failures,
+        digests_created=run.digests_created,
+        source_results=run.source_results or [],
+        skipped=run.skipped or [],
+        started_at=str(run.started_at) if run.started_at else None,
+        finished_at=str(run.finished_at) if run.finished_at else None,
+    )
+
+
+@router.post("/preview", response_model=dict)
 async def preview_pipeline():
     """Run the pipeline without sending notifications or marking articles digested."""
     pipeline = NewsPipeline()
-    return await pipeline.preview()
+    digests = await pipeline.preview()
+    return {"digests": digests, "count": len(digests)}

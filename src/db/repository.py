@@ -261,12 +261,14 @@ class DigestRepository:
         summary: str,
         category: Optional[str] = None,
         article_ids: Optional[list[str]] = None,
+        user_id: Optional[str] = None,
     ) -> Digest:
         """Create a new digest with optional article associations."""
         digest = Digest(
             title=title,
             summary=summary,
             category=category,
+            user_id=user_id,
             article_count=len(article_ids) if article_ids else 0,
             article_ids=article_ids or [],
         )
@@ -313,6 +315,17 @@ class DigestRepository:
         )
         await attempt.insert()
 
-    async def get_recent_digests(self, limit: int = 10) -> list[Digest]:
-        """Get the most recent digests."""
-        return await Digest.find().sort(-Digest.created_at).limit(limit).to_list()
+    async def get_recent_digests(
+        self, limit: int = 10, user_id: Optional[str] = None
+    ) -> list[Digest]:
+        """Get the most recent digests.
+
+        When a ``user_id`` is provided, returns that user's digests plus
+        the global (no user) digests so the dashboard always has content.
+        When ``user_id`` is None, returns only global digests.
+        """
+        if user_id:
+            query = {"$or": [{"user_id": user_id}, {"user_id": None}]}
+        else:
+            query = {"user_id": None}
+        return await Digest.find(query).sort(-Digest.created_at).limit(limit).to_list()

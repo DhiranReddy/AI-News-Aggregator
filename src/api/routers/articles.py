@@ -9,7 +9,8 @@ from fastapi import APIRouter, HTTPException, Query
 from src.api.schemas import ArticleFeedback, ArticleResponse, PaginatedResponse
 from src.api.state import _fetch_linked_document
 from src.db.models import Article
-from src.db.repository import ArticleRepository, SourceRepository
+from src.db.repository import ArticleRepository
+from src.notifiers.base import strip_html
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/articles", tags=["Articles"])
@@ -24,10 +25,10 @@ async def _build_article_response(a) -> ArticleResponse:
         id=str(a.id),
         title=a.title,
         url=a.url,
-        summary=a.summary,
+        summary=strip_html(a.summary) if a.summary else None,
         author=a.author,
         published_at=str(a.published_at) if a.published_at else None,
-        ai_summary=a.ai_summary,
+        ai_summary=strip_html(a.ai_summary) if a.ai_summary else None,
         ai_categories=a.ai_categories or [],
         relevance_score=a.relevance_score or 0.0,
         feedback_score=a.feedback_score or 0,
@@ -69,31 +70,7 @@ async def list_articles(
         query = Article.find(filter_dict).sort(-Article.published_at).skip(skip).limit(page_size)
         articles = await query.to_list()
 
-    source_ids = {str(a.source.id) for a in articles if a.source}
-    source_repo = SourceRepository()
-    source_names = {}
-    for sid in source_ids:
-        source = await source_repo.get_source_by_id(sid)
-        if source:
-            source_names[sid] = source.name
-
-    result = [
-        ArticleResponse(
-            id=str(a.id),
-            title=a.title,
-            url=a.url,
-            summary=a.summary,
-            author=a.author,
-            published_at=str(a.published_at) if a.published_at else None,
-            ai_summary=a.ai_summary,
-            ai_categories=a.ai_categories or [],
-            relevance_score=a.relevance_score or 0.0,
-            feedback_score=a.feedback_score or 0,
-            source_name=source_names.get(str(a.source.id), "Unknown") if a.source else "Unknown",
-            image_url=a.image_url,
-        )
-        for a in articles
-    ]
+    result = [await _build_article_response(a) for a in articles]
 
     return PaginatedResponse(
         items=[r.model_dump() for r in result],

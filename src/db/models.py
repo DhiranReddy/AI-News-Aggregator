@@ -5,6 +5,7 @@ from typing import Optional
 
 from beanie import Document, Insert, Link, Replace, before_event
 from pydantic import Field
+from pymongo import ASCENDING, IndexModel
 
 
 def utcnow() -> datetime:
@@ -14,17 +15,20 @@ def utcnow() -> datetime:
 class User(Document):
     """Registered user with login credentials and API token."""
 
-    email: str = Field(unique=True, max_length=255)
+    email: str = Field(max_length=255)
     password_hash: str = Field(max_length=255)
     name: str = Field(max_length=255, default="")
-    api_token: str = Field(unique=True, max_length=128)
+    api_token: str = Field(max_length=128)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
     class Settings:
         name = "users"
         use_state_management = True
-        indexes = ["email", "api_token"]
+        indexes = [
+            IndexModel([("email", ASCENDING)], unique=True, name="user_email_unique"),
+            IndexModel([("api_token", ASCENDING)], unique=True, name="user_token_unique"),
+        ]
 
     @before_event(Insert)
     def set_created_at(self):
@@ -75,8 +79,8 @@ class Source(Document):
 
     name: str = Field(max_length=255)
     source_type: str = Field(alias="type", max_length=50)  # rss, youtube, web
-    url: str = Field(unique=True)
-    categories: list[str] = []
+    url: str
+    categories: list[str] = Field(default_factory=list)
     enabled: bool = True
     freshness_hours: Optional[float] = None
     trust_weight: float = 1.0
@@ -98,7 +102,7 @@ class Source(Document):
     class Settings:
         name = "sources"
         use_state_management = True
-        indexes = ["url"]  # unique index on url
+        indexes = [IndexModel([("url", ASCENDING)], unique=True, name="source_url_unique")]
 
     @before_event(Insert)
     def set_created_at(self):
@@ -118,7 +122,7 @@ class Article(Document):
 
     source: Link[Source]
     title: str = Field(max_length=500)
-    url: str = Field(unique=True)
+    url: str
     content: Optional[str] = None
     summary: Optional[str] = None
     author: Optional[str] = None
@@ -126,8 +130,9 @@ class Article(Document):
     fetched_at: datetime = Field(default_factory=utcnow)
     # AI-generated fields
     ai_summary: Optional[str] = None
-    ai_categories: list[str] = []
+    ai_categories: list[str] = Field(default_factory=list)
     relevance_score: float = 0.0
+    feedback_score: int = 0  # Development-mode aggregate reader signal: positive = more like this
     is_digested: bool = False
     # Custom metadata
     image_url: Optional[str] = None
@@ -137,6 +142,7 @@ class Article(Document):
         name = "articles"
         use_state_management = True
         indexes = [
+            IndexModel([("url", ASCENDING)], unique=True, name="article_url_unique"),
             "published_at",
             "relevance_score",
             "ai_categories",
@@ -154,7 +160,7 @@ class Interest(Document):
     """User interest/topic to track (scoped to user if user_id is set)."""
 
     name: str = Field(max_length=255)
-    keywords: list[str] = []
+    keywords: list[str] = Field(default_factory=list)
     enabled: bool = True
     user_id: Optional[str] = Field(None, max_length=128)  # Reference to User.id, None = global
     created_at: datetime = Field(default_factory=utcnow)
@@ -184,9 +190,11 @@ class Digest(Document):
     title: str = Field(max_length=500)
     summary: Optional[str] = None
     category: Optional[str] = None
+    user_id: Optional[str] = Field(None, max_length=128)
     article_count: int = 0
-    article_ids: list[str] = []  # Direct article ID references for quick lookups
-    sent_via: list[str] = []  # email, telegram, discord, slack
+    # Direct article ID references for quick lookups.
+    article_ids: list[str] = Field(default_factory=list)
+    sent_via: list[str] = Field(default_factory=list)  # email, telegram, discord, slack
     created_at: datetime = Field(default_factory=utcnow)
     sent_at: Optional[datetime] = None
 
@@ -205,6 +213,7 @@ class Digest(Document):
     class Settings:
         name = "digests"
         use_state_management = True
+        indexes = ["user_id", "created_at"]
 
     @before_event(Insert)
     def set_created_at(self):
@@ -249,3 +258,24 @@ class NotificationAttempt(Document):
 
     def __repr__(self) -> str:
         return f"<NotificationAttempt {self.channel} success={self.success}>"
+
+
+class PipelineRun(Document):
+    """Persistent audit record for a manually or scheduler-triggered scan."""
+
+    status: str = Field(max_length=32, default="running")
+    message: Optional[str] = None
+    fetched_articles: int = 0
+    summarized_articles: int = 0
+    summarizer_failures: int = 0
+    digests_created: int = 0
+    # Per-source fetch details
+    source_results: list[dict] = Field(default_factory=list)
+    # Skipped articles with reasons
+    skipped: list[dict] = Field(default_factory=list)
+    started_at: datetime = Field(default_factory=utcnow)
+    finished_at: Optional[datetime] = None
+
+    class Settings:
+        name = "pipeline_runs"
+        indexes = ["status", "started_at"]

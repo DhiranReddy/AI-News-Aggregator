@@ -12,7 +12,12 @@ def _validate_source_url(value: Optional[str]) -> Optional[str]:
     if value is None:
         return value
     parsed = urlsplit(value.strip())
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
         raise ValueError("Source URL must be a plain HTTP(S) URL")
     if parsed.hostname.lower() == "localhost" or parsed.hostname.lower().endswith(".local"):
         raise ValueError("Source URL must not target a private or local address")
@@ -104,6 +109,7 @@ class DigestResponse(BaseModel):
     title: str
     summary: Optional[str] = None
     category: Optional[str] = None
+    user_id: Optional[str] = None
     article_count: int = 0
     sent_via: list[str] = []
     sent_at: Optional[str] = None
@@ -121,7 +127,11 @@ class PipelineRunResponse(BaseModel):
     status: str
     message: Optional[str] = None
     fetched_articles: int = 0
+    summarized_articles: int = 0
+    summarizer_failures: int = 0
     digests_created: int = 0
+    source_results: list[dict] = []
+    skipped: list[dict] = []
     started_at: Optional[str] = None
     finished_at: Optional[str] = None
 

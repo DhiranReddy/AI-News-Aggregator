@@ -7,6 +7,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from src.fetchers.base import BaseFetcher, FetchedItem
+from src.fetchers.url_safety import assert_public_http_url
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,9 @@ class WebFetcher(BaseFetcher):
     async def fetch(self) -> list[FetchedItem]:
         """Fetch the webpage, extract article links, and return normalized items."""
         try:
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+            await assert_public_http_url(self.source_url)
+            # A public source could otherwise redirect into a private network.
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
                 response = await client.get(
                     self.source_url,
                     headers={

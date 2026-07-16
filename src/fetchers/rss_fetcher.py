@@ -9,6 +9,7 @@ import httpx
 from dateutil import parser as date_parser
 
 from src.fetchers.base import BaseFetcher, FetchedItem
+from src.fetchers.url_safety import assert_public_http_url
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,9 @@ class RSSFetcher(BaseFetcher):
     async def fetch(self) -> list[FetchedItem]:
         """Parse the RSS feed and return normalized items."""
         try:
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+            await assert_public_http_url(self.source_url)
+            # Redirects are intentionally disabled to avoid public-to-private SSRF redirects.
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
                 response = await client.get(
                     self.source_url,
                     headers={

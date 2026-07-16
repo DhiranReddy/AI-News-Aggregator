@@ -19,6 +19,7 @@ from src.api.routers import (
     articles,
     auth,
     digests,
+    evaluate,
     health,
     interests,
     notifier_config,
@@ -73,3 +74,4 @@ app.include_router(interests.router, prefix=API_PREFIX)
 app.include_router(pipeline.router, prefix=API_PREFIX)
 app.include_router(notifiers.router, prefix=API_PREFIX)
 app.include_router(notifier_config.router, prefix=API_PREFIX)
+app.include_router(evaluate.router, prefix=API_PREFIX)

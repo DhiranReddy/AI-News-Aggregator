@@ -1,8 +1,8 @@
 """Authentication endpoints: register, login, get current user."""
 
 import base64
-import hmac
 import hashlib
+import hmac
 import logging
 import os
 import secrets
@@ -94,7 +94,10 @@ async def register(req: RegisterRequest) -> UserResponse:
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     if len(req.password) < 6:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password too short (min 6 chars)")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password too short (min 6 chars)",
+        )
 
     user = User(
         email=req.email.lower().strip(),
@@ -118,7 +121,10 @@ async def login(req: LoginRequest) -> LoginResponse:
     """Authenticate and return an API token."""
     user = await User.find_one({"email": req.email.lower().strip()})
     if not user or not _verify_password(req.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
 
     # Rotate token on each login for security
     user.api_token = _generate_token()
