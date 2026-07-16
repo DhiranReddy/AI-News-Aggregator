@@ -109,6 +109,12 @@ python main.py --init-db
 ### 4. Run
 
 ```bash
+# Start the API and frontend together for local development
+make app
+
+# Optional: seed realistic demo rows for testing the dashboard
+make seed-demo
+
 # List configured sources and interests
 python main.py --list-sources
 

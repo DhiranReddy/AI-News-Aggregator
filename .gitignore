@@ -5,13 +5,24 @@ build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Virtual environments
 .venv
+venv/
 
 # Environment / Secrets
 .env
+.env.*
 
 # IDE
 .vscode/
 .idea/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/node_modules/
+*.log
