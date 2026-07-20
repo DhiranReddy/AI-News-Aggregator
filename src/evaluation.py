@@ -9,9 +9,9 @@ Provides tools for:
 
 import logging
 from collections import Counter
-from typing import Optional
+from typing import Any, Optional
 
-from src.db.models import Article, Digest, Interest
+from src.db.models import Article, Interest
 from src.db.repository import ArticleRepository, DigestRepository
 
 logger = logging.getLogger(__name__)
@@ -27,20 +27,22 @@ class QualityEvaluator:
         """Sample recent articles with their AI metadata for evaluation."""
         repo = ArticleRepository()
         articles = await repo.get_undigested_articles(top_n=limit)
-        results = []
+        results: list[dict[str, Any]] = []
         for a in articles:
             if category and category not in (a.ai_categories or []):
                 continue
-            results.append({
-                "id": str(a.id),
-                "title": a.title,
-                "url": a.url,
-                "published_at": str(a.published_at) if a.published_at else None,
-                "ai_summary": a.ai_summary,
-                "ai_categories": a.ai_categories,
-                "relevance_score": a.relevance_score,
-                "has_content": bool(a.content and len(a.content.strip()) > 100),
-            })
+            results.append(
+                {
+                    "id": str(a.id),
+                    "title": a.title,
+                    "url": a.url,
+                    "published_at": str(a.published_at) if a.published_at else None,
+                    "ai_summary": a.ai_summary,
+                    "ai_categories": a.ai_categories,
+                    "relevance_score": a.relevance_score,
+                    "has_content": bool(a.content and len(a.content.strip()) > 100),
+                }
+            )
         return results
 
     async def check_expected_topics(
@@ -74,7 +76,7 @@ class QualityEvaluator:
             articles = await d.get_articles()
             categories_per_article = [set(a.ai_categories or []) for a in articles]
             # Compute category overlap between articles in the same digest
-            all_categories = Counter()
+            all_categories: Counter[str] = Counter()
             for cats in categories_per_article:
                 for c in cats:
                     all_categories[c] += 1
@@ -86,24 +88,24 @@ class QualityEvaluator:
                 else 0
             )
 
-            results.append({
-                "digest_id": str(d.id),
-                "title": d.title,
-                "category": d.category,
-                "article_count": len(articles),
-                "dominant_ai_category": dominant_category,
-                "dominant_category_share": dominant_share,
-                "categories_found": dict(all_categories.most_common(5)),
-            })
-
-        avg_coherence = (
-            round(
-                sum(r["dominant_category_share"] for r in results) / max(len(results), 1),
-                3,
+            results.append(
+                {
+                    "digest_id": str(d.id),
+                    "title": d.title,
+                    "category": d.category,
+                    "article_count": len(articles),
+                    "dominant_ai_category": dominant_category,
+                    "dominant_category_share": dominant_share,
+                    "categories_found": dict(all_categories.most_common(5)),
+                }
             )
-            if results
-            else 0
-        )
+
+        coherence_total = 0.0
+        for result in results:
+            share = result.get("dominant_category_share", 0.0)
+            if isinstance(share, (int, float)):
+                coherence_total += float(share)
+        avg_coherence = round(coherence_total / len(results), 3) if results else 0.0
 
         return {
             "digests_evaluated": len(results),
@@ -113,7 +115,6 @@ class QualityEvaluator:
 
     async def find_near_duplicates(self, limit: int = 100) -> list[dict]:
         """Find near-duplicate articles in the ingested pool."""
-        repo = ArticleRepository()
         articles = await Article.find({"ai_summary": {"$ne": None}}).to_list()
 
         from src.aggregator.engine import AggregationEngine
@@ -126,12 +127,14 @@ class QualityEvaluator:
             for seen_title in titles_seen:
                 similarity = AggregationEngine._title_similarity(title, seen_title)
                 if similarity >= self.MAX_DUPLICATE_TITLE_OVERLAP:
-                    duplicates.append({
-                        "article_a": a.title[:100],
-                        "article_b": seen_title[:100],
-                        "similarity": round(similarity, 2),
-                        "url_a": a.url,
-                    })
+                    duplicates.append(
+                        {
+                            "article_a": a.title[:100],
+                            "article_b": seen_title[:100],
+                            "similarity": round(similarity, 2),
+                            "url_a": a.url,
+                        }
+                    )
             titles_seen.append(title)
 
         return duplicates[:50]
@@ -169,7 +172,7 @@ class QualityEvaluator:
     async def full_report(self) -> dict:
         """Generate a comprehensive quality report."""
         logger.info("Generating quality evaluation report...")
-        results = {}
+        results: dict[str, Any] = {}
 
         # Interest coverage
         results["interest_coverage"] = await self.user_interest_coverage()

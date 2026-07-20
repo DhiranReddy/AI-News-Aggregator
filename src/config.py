@@ -137,8 +137,9 @@ class AppConfig:
     api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))
     api_port: int = field(default_factory=lambda: _get_int("API_PORT", 8000))
     cors_origins: list[str] = field(
-        default_factory=lambda: _get_csv("CORS_ORIGINS")
-        or ["http://localhost:5174", "http://127.0.0.1:5174"]
+        default_factory=lambda: (
+            _get_csv("CORS_ORIGINS") or ["http://localhost:5174", "http://127.0.0.1:5174"]
+        )
     )
 
 

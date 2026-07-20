@@ -1,6 +1,9 @@
 name: News Pipeline
 
 on:
+  pull_request: {}
+  push:
+    branches: [main]
   schedule:
     # Run every 6 hours (UTC)
     - cron: "0 */6 * * *"
@@ -31,6 +34,13 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -50,7 +60,14 @@ jobs:
           MONGO_DB_NAME: ai_news_aggregator
         run: python -m pytest tests/ -v
 
+      - name: Build frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
       - name: Run pipeline once
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           # Use a persistent MongoDB if DATABASE_URL secret is set;
           # otherwise fall back to the ephemeral in-job service container

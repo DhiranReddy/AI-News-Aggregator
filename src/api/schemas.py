@@ -1,7 +1,7 @@
 """Pydantic schemas for the AI News Aggregator REST API."""
 
 import ipaddress
-from typing import Optional
+from typing import Literal, Optional
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -49,14 +49,15 @@ class SourceResponse(BaseModel):
     created_at: Optional[str] = None
     health_status: Optional[str] = None
 
+
 class SourceCreate(BaseModel):
-    name: str
-    source_type: str  # rss, youtube, web
-    url: str
-    categories: list[str] = []
+    name: str = Field(min_length=1, max_length=255)
+    source_type: Literal["rss", "youtube", "web"]
+    url: str = Field(max_length=2048)
+    categories: list[str] = Field(default_factory=list, max_length=20)
     enabled: bool = True
-    freshness_hours: Optional[float] = None
-    trust_weight: float = 1.0
+    freshness_hours: Optional[float] = Field(None, gt=0, le=24 * 31)
+    trust_weight: float = Field(1.0, ge=0.1, le=5.0)
     require_published_date: Optional[bool] = None
 
     _source_url = field_validator("url")(_validate_source_url)
@@ -65,13 +66,13 @@ class SourceCreate(BaseModel):
 class SourceUpdate(BaseModel):
     """Partial update payload for a source (all fields optional)."""
 
-    name: Optional[str] = None
-    source_type: Optional[str] = None
-    url: Optional[str] = None
-    categories: Optional[list[str]] = None
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    source_type: Optional[Literal["rss", "youtube", "web"]] = None
+    url: Optional[str] = Field(None, max_length=2048)
+    categories: Optional[list[str]] = Field(None, max_length=20)
     enabled: Optional[bool] = None
-    freshness_hours: Optional[float] = None
-    trust_weight: Optional[float] = None
+    freshness_hours: Optional[float] = Field(None, gt=0, le=24 * 31)
+    trust_weight: Optional[float] = Field(None, ge=0.1, le=5.0)
     require_published_date: Optional[bool] = None
 
     _source_url = field_validator("url")(_validate_source_url)
@@ -103,6 +104,7 @@ class ArticleFeedback(BaseModel):
             raise ValueError("Direction must be 'more' or 'less'")
         return value
 
+
 class DigestResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -115,6 +117,7 @@ class DigestResponse(BaseModel):
     sent_at: Optional[str] = None
     created_at: Optional[str] = None
     articles: list[dict] = []
+
 
 class PipelineStatus(BaseModel):
     status: str  # idle, running, success, failed
@@ -145,6 +148,7 @@ class InterestResponse(BaseModel):
     id: Optional[str] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
+
 
 class InterestCreate(BaseModel):
     """Partial create payload for an interest (frontend sends name/keywords/enabled)."""
@@ -237,6 +241,6 @@ class NotifierConfigResponse(BaseModel):
 class NotifierConfigCreate(BaseModel):
     """Create or update a notifier configuration."""
 
-    channel: str  # telegram, slack, discord
+    channel: Literal["telegram", "slack", "discord"]
     config_data: dict
     enabled: bool = True

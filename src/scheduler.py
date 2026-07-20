@@ -29,6 +29,8 @@ class NewsScheduler:
             name="Fetch, summarize, aggregate, and notify",
             replace_existing=True,
             misfire_grace_time=300,
+            max_instances=1,
+            coalesce=True,
         )
 
         self.scheduler.start()

@@ -62,7 +62,7 @@ export default function Dashboard() {
 
   // Build feed cards from real data: digests first, then recent articles, then none
   const feedCards = digests.length > 0
-    ? digests.slice(0, 4).map((d, i) => ({
+    ? digests.slice(0, 4).map((d) => ({
         tag: d.category?.toUpperCase() || "AI SIGNAL",
         title: d.title,
         subtitle: `${d.article_count} stories`,
@@ -71,7 +71,7 @@ export default function Dashboard() {
         digestId: d.id,
       }))
     : recentArticles.length > 0
-    ? recentArticles.slice(0, 4).map((a, i) => ({
+    ? recentArticles.slice(0, 4).map((a) => ({
         tag: (a.ai_categories?.[0] || "AI SIGNAL").toUpperCase(),
         title: a.title,
         subtitle: a.source_name || "Unknown source",

@@ -168,8 +168,7 @@ async def main() -> None:
         await mongo_init_db()
         try:
             pipeline = NewsPipeline()
-            await pipeline._sync_sources()
-            articles = await pipeline._fetch_all()
+            articles = await pipeline.dry_run()
             print(f"\n📰 Fetched {len(articles)} articles (dry run, no summarization)")
             for a in articles:
                 print(f"  - [{a.get('source_name', '?')}] {a.get('title', 'No title')}")
