@@ -30,7 +30,7 @@ def create_summarizer() -> Summarizer:
     """Create the configured summarizer backend."""
     backend = config.llm.backend
     if backend in {"huggingface", "hf"}:
-        summarizer = HFSummarizer()
+        summarizer: Summarizer = HFSummarizer()
         model = config.llm.hf_model
     elif backend in {"openai", "llm"}:
         summarizer = LLMSummarizer()

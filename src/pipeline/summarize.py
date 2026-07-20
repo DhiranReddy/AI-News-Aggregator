@@ -48,20 +48,26 @@ class ArticleSummarizer:
                 success_count += 1
             elif result is False:
                 failure_count += 1
-                failures.append({
-                    "title": articles[i].get("title", "")[:120],
-                    "error": "summarizer returned failure",
-                })
+                failures.append(
+                    {
+                        "title": articles[i].get("title", "")[:120],
+                        "error": "summarizer returned failure",
+                    }
+                )
             elif isinstance(result, Exception):
                 failure_count += 1
-                failures.append({
-                    "title": articles[i].get("title", "")[:120],
-                    "error": str(result)[:200],
-                })
+                failures.append(
+                    {
+                        "title": articles[i].get("title", "")[:120],
+                        "error": str(result)[:200],
+                    }
+                )
 
         logger.info(
             "AI summaries generated for %d/%d articles (%d failures)",
-            success_count, len(articles), failure_count,
+            success_count,
+            len(articles),
+            failure_count,
         )
         return {
             "success_count": success_count,

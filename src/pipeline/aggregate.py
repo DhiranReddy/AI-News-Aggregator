@@ -13,7 +13,7 @@ from src.config import config
 from src.db.models import Interest, User
 from src.db.repository import ArticleRepository, DigestRepository
 from src.notifiers.base import BaseNotifier
-from src.notifiers.factory import get_configured_notifiers, get_user_configured_notifiers
+from src.notifiers.factory import get_user_configured_notifiers
 from src.sources_loader import get_user_interests
 
 logger = logging.getLogger(__name__)
@@ -27,7 +27,12 @@ class DigestDistributor:
         self.summarizer = summarizer
         self.notifiers = notifiers
 
-    async def run(self, send_notifications: bool = True) -> list[dict]:
+    async def run(
+        self,
+        send_notifications: bool = True,
+        persist_digests: bool = True,
+        mark_digested: bool = True,
+    ) -> list[dict]:
         """Build digests from undigested articles and optionally notify.
 
         Runs for every user who has interests AND also for the global
@@ -71,6 +76,7 @@ class DigestDistributor:
                 await self._finalize_digest(
                     digest_data,
                     send_notifications,
+                    persist_digests,
                     all_article_ids,
                     notifiers,
                 )
@@ -80,7 +86,7 @@ class DigestDistributor:
             logger.info("No articles matched any configured interests")
             return []
 
-        if all_article_ids:
+        if mark_digested and all_article_ids:
             await article_repo.mark_as_digested(list(all_article_ids))
 
         logger.info(
@@ -95,6 +101,7 @@ class DigestDistributor:
         self,
         digest_data: dict,
         send_notifications: bool,
+        persist_digests: bool,
         all_ids: set[str],
         notifiers: list[BaseNotifier],
     ) -> None:
@@ -108,16 +115,18 @@ class DigestDistributor:
             except Exception as e:  # noqa: BLE001
                 logger.warning("Digest summary generation failed: %s", e)
 
-        if send_notifications:
+        digest = None
+        if persist_digests:
             digest_repo = DigestRepository()
             digest = await digest_repo.create_digest(
                 title=digest_data["title"],
-                summary=digest_data.get("summary"),
+                summary=str(digest_data.get("summary") or ""),
                 category=digest_data["category"],
                 article_ids=digest_data["article_ids"],
                 user_id=digest_data.get("user_id"),
             )
 
+        if send_notifications and digest is not None:
             for notifier in notifiers:
                 try:
                     success = await notifier.send_digest(digest_data)
@@ -130,7 +139,8 @@ class DigestDistributor:
                 except Exception as e:  # noqa: BLE001
                     logger.warning("Notification via %s failed: %s", type(notifier).__name__, e)
 
-        all_ids.update(digest_data["article_ids"])
+        if persist_digests:
+            all_ids.update(digest_data["article_ids"])
 
     async def _digest_targets(self) -> list[dict]:
         """Return per-user targets (DB interests) plus the global YAML fallback.

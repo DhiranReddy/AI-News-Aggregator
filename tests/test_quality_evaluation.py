@@ -1,7 +1,6 @@
 """Tests for the quality evaluation module."""
 
 import pytest
-from datetime import datetime, timezone
 
 from src.evaluation import QualityEvaluator
 

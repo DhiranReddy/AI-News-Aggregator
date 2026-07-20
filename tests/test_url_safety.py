@@ -9,7 +9,9 @@ from src.api.schemas import SourceCreate
 from src.fetchers.url_safety import assert_public_http_url
 
 
-@pytest.mark.parametrize("url", ["file:///etc/passwd", "http://127.0.0.1/feed", "http://localhost/feed"])
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd", "http://127.0.0.1/feed", "http://localhost/feed"]
+)
 def test_source_schema_rejects_unsafe_urls(url):
     with pytest.raises(ValidationError):
         SourceCreate(name="Unsafe", source_type="rss", url=url)
