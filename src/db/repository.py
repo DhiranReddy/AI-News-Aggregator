@@ -325,7 +325,7 @@ class DigestRepository:
         When ``user_id`` is None, returns only global digests.
         """
         if user_id:
-            query = {"$or": [{"user_id": user_id}, {"user_id": None}]}
+            query: dict[str, object] = {"$or": [{"user_id": user_id}, {"user_id": None}]}
         else:
             query = {"user_id": None}
         return await Digest.find(query).sort(-Digest.created_at).limit(limit).to_list()

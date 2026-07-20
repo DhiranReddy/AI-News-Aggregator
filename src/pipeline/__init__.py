@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from src.aggregator.engine import AggregationEngine
+from src.db.models import PipelineRun
 from src.fetchers.article_extractor import ArticleExtractor
 from src.notifiers.factory import get_configured_notifiers
 from src.pipeline.aggregate import DigestDistributor
@@ -24,7 +25,6 @@ from src.pipeline.fetch import ArticleFetcher
 from src.pipeline.sources import sync_sources
 from src.pipeline.summarize import ArticleSummarizer
 from src.summarizer.factory import create_summarizer
-from src.db.models import PipelineRun, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ class PipelineRunLog:
     outcomes, skipped articles with reasons, and overall counters.
     """
 
-    def __init__(self):
+    def __init__(self, run_id: Optional[str] = None):
         self.started_at: datetime = datetime.now(timezone.utc)
         self.finished_at: Optional[datetime] = None
         self.status: str = "running"
@@ -50,23 +50,29 @@ class PipelineRunLog:
         # Skipped articles with reasons
         self.skipped: list[dict] = []
         # Run ID if persisted
-        self.run_id: Optional[str] = None
+        self.run_id = run_id
 
-    def record_source_fetch(self, source_name: str, item_count: int, error: Optional[str] = None) -> None:
-        self.source_results.append({
-            "source_name": source_name,
-            "item_count": item_count,
-            "error": error,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+    def record_source_fetch(
+        self, source_name: str, item_count: int, error: Optional[str] = None
+    ) -> None:
+        self.source_results.append(
+            {
+                "source_name": source_name,
+                "item_count": item_count,
+                "error": error,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def record_skipped(self, title: str, reason: str, source: Optional[str] = None) -> None:
-        self.skipped.append({
-            "title": title[:120],
-            "reason": reason,
-            "source": source or "unknown",
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        })
+        self.skipped.append(
+            {
+                "title": title[:120],
+                "reason": reason,
+                "source": source or "unknown",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+        )
 
     def to_dict(self) -> dict:
         return {
@@ -84,16 +90,24 @@ class PipelineRunLog:
         }
 
     async def persist(self) -> str:
-        """Save to Mongo and return the run ID."""
-        run = PipelineRun(
-            status=self.status,
-            message=self.message,
-            fetched_articles=self.fetched_articles,
-            digests_created=self.digests_created,
-            started_at=self.started_at,
-            finished_at=self.finished_at or datetime.now(timezone.utc),
-        )
-        await run.insert()
+        """Create or update the persistent record for this pipeline cycle."""
+        existing_run = await PipelineRun.get(self.run_id) if self.run_id else None
+        run = existing_run
+        if run is None:
+            run = PipelineRun(started_at=self.started_at)
+        run.status = self.status
+        run.message = self.message
+        run.fetched_articles = self.fetched_articles
+        run.summarized_articles = self.summarized_articles
+        run.summarizer_failures = self.summarizer_failures
+        run.digests_created = self.digests_created
+        run.source_results = self.source_results
+        run.skipped = self.skipped
+        run.finished_at = self.finished_at or datetime.now(timezone.utc)
+        if existing_run:
+            await run.save()
+        else:
+            await run.insert()
         self.run_id = str(run.id)
         return self.run_id
 
@@ -113,9 +127,9 @@ class NewsPipeline:
         self.summarizer_stage = ArticleSummarizer(self.summarizer)
         self.distributor = DigestDistributor(self.aggregator, self.summarizer, self.notifiers)
 
-    async def run_once(self) -> dict[str, int]:
+    async def run_once(self, run_id: Optional[str] = None) -> dict[str, int | str]:
         """Execute one complete pipeline cycle with observability."""
-        log = PipelineRunLog()
+        log = PipelineRunLog(run_id=run_id)
         logger.info("Starting news pipeline cycle...")
 
         try:
@@ -170,12 +184,21 @@ class NewsPipeline:
             logger.exception("Pipeline cycle failed: %s", e)
             raise
 
+    async def dry_run(self) -> list[dict]:
+        """Sync sources and fetch articles without summarizing or notifying."""
+        await sync_sources()
+        return await self.fetcher.fetch_all()
+
     async def preview(self) -> list[dict]:
         """Run the flow without sending or marking articles digested."""
         logger.info("Starting news pipeline preview...")
         await sync_sources()
         articles = await self.fetcher.fetch_all()
         await self.summarizer_stage.summarize_all(articles)
-        digest_data = await self.distributor.run(send_notifications=False)
+        digest_data = await self.distributor.run(
+            send_notifications=False,
+            persist_digests=False,
+            mark_digested=False,
+        )
         logger.info("Pipeline preview completed with %d digests", len(digest_data))
         return digest_data

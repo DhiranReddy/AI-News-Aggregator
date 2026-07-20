@@ -35,7 +35,7 @@ class EmailNotifier(BaseNotifier):
         try:
             html_content = self._build_html(digest_data)
             message = MIMEMultipart("alternative")
-            message["From"] = config.email.from_email
+            message["From"] = config.email.from_email or ""
             message["To"] = ", ".join(config.email.to_emails)
             message["Subject"] = digest_data.get("title", "Your AI News Digest")
 

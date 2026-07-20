@@ -33,7 +33,7 @@ async def get_user_configured_notifiers(user_id: str) -> list[BaseNotifier]:
     for saved in configs:
         data = saved.config_data or {}
         if saved.channel == "telegram":
-            notifier = TelegramNotifier(
+            notifier: BaseNotifier = TelegramNotifier(
                 bot_token=_string_or_none(data.get("bot_token")),
                 chat_ids=_string_list(data.get("chat_ids")),
             )

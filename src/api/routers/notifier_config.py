@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from src.api.routers.auth import get_current_user
 from src.api.schemas import NotifierConfigCreate, NotifierConfigResponse
 from src.db.models import User, UserNotifierConfig
+from src.fetchers.url_safety import assert_public_http_url
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/notifier-config", tags=["Notifier Config"])
@@ -64,9 +65,7 @@ async def list_notifier_configs(user: User = Depends(get_current_user)):
 @router.get("/{channel}", response_model=NotifierConfigResponse)
 async def get_notifier_config(channel: str, user: User = Depends(get_current_user)):
     """Get a specific notifier configuration by channel."""
-    config = await UserNotifierConfig.find_one(
-        {"user_id": str(user.id), "channel": channel}
-    )
+    config = await UserNotifierConfig.find_one({"user_id": str(user.id), "channel": channel})
     if not config:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -93,9 +92,7 @@ async def upsert_notifier_config(
     if channel != req.channel:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Channel mismatch")
 
-    existing = await UserNotifierConfig.find_one(
-        {"user_id": str(user.id), "channel": channel}
-    )
+    existing = await UserNotifierConfig.find_one({"user_id": str(user.id), "channel": channel})
     if existing:
         existing.config_data = _merge_config_data(existing.config_data, req.config_data)
         existing.enabled = req.enabled
@@ -125,9 +122,7 @@ async def upsert_notifier_config(
 @router.delete("/{channel}", status_code=204)
 async def delete_notifier_config(channel: str, user: User = Depends(get_current_user)):
     """Delete a notifier configuration."""
-    config = await UserNotifierConfig.find_one(
-        {"user_id": str(user.id), "channel": channel}
-    )
+    config = await UserNotifierConfig.find_one({"user_id": str(user.id), "channel": channel})
     if not config:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -140,9 +135,7 @@ async def delete_notifier_config(channel: str, user: User = Depends(get_current_
 @router.post("/test/{channel}")
 async def test_notifier(channel: str, user: User = Depends(get_current_user)):
     """Test a notifier by sending a test message."""
-    config = await UserNotifierConfig.find_one(
-        {"user_id": str(user.id), "channel": channel}
-    )
+    config = await UserNotifierConfig.find_one({"user_id": str(user.id), "channel": channel})
     if not config:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -155,6 +148,7 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
     try:
         if channel == "telegram":
             import httpx
+
             bot_token = config.config_data.get("bot_token", "")
             chat_ids = config.config_data.get("chat_ids", [])
             if not bot_token or not chat_ids:
@@ -179,9 +173,11 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
 
         elif channel == "slack":
             import httpx
+
             webhook_url = config.config_data.get("webhook_url", "")
             if not webhook_url:
                 raise HTTPException(status_code=400, detail="Missing webhook_url")
+            await assert_public_http_url(webhook_url)
             payload = {
                 "text": (
                     "🧪 Test message from AI News Aggregator!\n\n"
@@ -194,6 +190,7 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
 
         elif channel == "discord":
             import httpx
+
             webhook_urls = config.config_data.get("webhook_urls", [])
             if not webhook_urls:
                 raise HTTPException(status_code=400, detail="Missing webhook_urls")
@@ -205,6 +202,7 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
             }
             async with httpx.AsyncClient(timeout=15.0) as client:
                 for webhook_url in webhook_urls:
+                    await assert_public_http_url(webhook_url)
                     resp = await client.post(webhook_url, json=payload)
                     resp.raise_for_status()
 

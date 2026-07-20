@@ -50,9 +50,7 @@ async def check_topic_coverage(
     """Check how many recent articles match expected topic keywords."""
     evaluator = QualityEvaluator()
     kw_list = [k.strip() for k in keywords.split(",") if k.strip()]
-    return await evaluator.check_expected_topics(
-        expected_keywords=kw_list, sample_size=sample_size
-    )
+    return await evaluator.check_expected_topics(expected_keywords=kw_list, sample_size=sample_size)
 
 
 @router.get("/coverage")

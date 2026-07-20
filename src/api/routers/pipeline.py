@@ -12,7 +12,7 @@ from src.api.state import (
     set_pipeline_result,
     set_pipeline_running,
 )
-from src.db.models import PipelineRun, utcnow
+from src.db.models import PipelineRun
 from src.pipeline import NewsPipeline
 
 logger = logging.getLogger(__name__)
@@ -30,28 +30,15 @@ async def _run_pipeline_in_background(run_id: str) -> None:
     """Run outside the request lifecycle so scans do not time out the client."""
     try:
         pipeline = NewsPipeline()
-        result = await pipeline.run_once()
+        result = await pipeline.run_once(run_id=run_id)
         message = (
             f"Pipeline completed: {result['fetched_articles']} articles, "
             f"{result['digests_created']} digests"
         )
         set_pipeline_result(True, message)
-        run = await PipelineRun.get(run_id)
-        if run:
-            run.status = "success"
-            run.message = message
-            run.fetched_articles = result.get("fetched_articles", 0)
-            run.digests_created = result.get("digests_created", 0)
-            run.finished_at = utcnow()
-            await run.save()
     except Exception as e:  # noqa: BLE001
         set_pipeline_result(False, str(e))
-        run = await PipelineRun.get(run_id)
-        if run:
-            run.status = "failed"
-            run.message = str(e)[:1000]
-            run.finished_at = utcnow()
-            await run.save()
+        # The pipeline persists failure details to this same run record.
         logger.exception("Pipeline run failed")
 
 
@@ -81,12 +68,7 @@ async def list_pipeline_runs(
     query: dict = {}
     if status_filter:
         query["status"] = status_filter
-    runs = (
-        await PipelineRun.find(query)
-        .sort(-PipelineRun.started_at)
-        .limit(limit)
-        .to_list()
-    )
+    runs = await PipelineRun.find(query).sort(-PipelineRun.started_at).limit(limit).to_list()
     return [
         PipelineRunResponse(
             id=str(run.id),

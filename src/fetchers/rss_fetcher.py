@@ -6,7 +6,7 @@ from typing import Optional
 
 import feedparser
 import httpx
-from dateutil import parser as date_parser
+from dateutil import parser as date_parser  # type: ignore[import-untyped]
 
 from src.fetchers.base import BaseFetcher, FetchedItem
 from src.fetchers.url_safety import assert_public_http_url
@@ -114,7 +114,15 @@ class RSSFetcher(BaseFetcher):
             parsed = entry.get(date_field)
             if parsed:
                 try:
-                    published_at = datetime(*parsed[:6], tzinfo=timezone.utc)
+                    published_at = datetime(
+                        parsed[0],
+                        parsed[1],
+                        parsed[2],
+                        parsed[3],
+                        parsed[4],
+                        parsed[5],
+                        tzinfo=timezone.utc,
+                    )
                     break
                 except Exception:
                     pass

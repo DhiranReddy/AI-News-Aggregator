@@ -63,7 +63,7 @@ class WebFetcher(BaseFetcher):
 
     def _find_articles(self, soup: BeautifulSoup) -> list:
         """Find article elements in the page HTML."""
-        articles = []
+        articles: list[object] = []
 
         # Try common article containers
         selectors = [

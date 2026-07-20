@@ -21,7 +21,9 @@ async def assert_public_http_url(url: str) -> None:
         raise ValueError("Refusing to fetch a local hostname")
     try:
         addresses = await asyncio.to_thread(
-            socket.getaddrinfo, hostname, parsed.port or 443 if parsed.scheme == "https" else 80,
+            socket.getaddrinfo,
+            hostname,
+            parsed.port or 443 if parsed.scheme == "https" else 80,
             type=socket.SOCK_STREAM,
         )
     except socket.gaierror as exc:

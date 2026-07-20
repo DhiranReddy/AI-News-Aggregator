@@ -1,6 +1,7 @@
 """Source management endpoints (CRUD + YAML reload)."""
 
 import logging
+from typing import Optional
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException
@@ -34,7 +35,7 @@ def _source_response(source) -> SourceResponse:
 
 
 @router.get("", response_model=list[SourceResponse])
-async def list_sources(enabled: bool = None):
+async def list_sources(enabled: Optional[bool] = None):
     """List all sources, optionally filtered by enabled status."""
     repo = SourceRepository()
     all_sources = await repo.list_sources()
