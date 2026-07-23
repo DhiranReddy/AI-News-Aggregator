@@ -30,6 +30,16 @@ export interface Article {
   image_url?: string | null;
 }
 
+export interface SavedArticle {
+  id: string;
+  article: Article;
+  note: string;
+  tags: string[];
+  is_read: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
 export interface DigestArticle {
   id: string;
   title: string;
@@ -96,6 +106,15 @@ export interface UserProfile {
   name: string;
   api_token: string;
   created_at?: string | null;
+}
+
+export interface NotificationAttempt {
+  id: string;
+  digest_id: string;
+  channel: string;
+  success: boolean;
+  error?: string | null;
+  attempted_at?: string | null;
 }
 
 export interface NotifierConfig {

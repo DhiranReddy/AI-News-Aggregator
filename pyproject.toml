@@ -9,7 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.0",
     "motor>=3.6",
-    "beanie>=1.27,<2.0",
+    "beanie>=1.27,<3.0",
     "feedparser>=6.0",
     "httpx>=0.27",
     "beautifulsoup4>=4.12",
@@ -37,6 +37,12 @@ dev = [
     "pytest-mock>=3.14",
     "httpx>=0.27",
 ]
+
+[tool.pytest.ini_options]
+# Share one event loop across all async tests/fixtures so the session-scoped
+# Beanie/Motor client in tests/conftest.py isn't torn down between tests.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 
 [tool.ruff]
 line-length = 100

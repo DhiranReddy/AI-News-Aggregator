@@ -108,6 +108,11 @@ export default function Sources() {
                 <option value="youtube">YouTube</option>
                 <option value="web">Web</option>
               </select>
+              {form.source_type === "web" && (
+                <small className="field-help">
+                  Scraped pages use heuristic extraction and default to lower trust in digest ranking.
+                </small>
+              )}
             </div>
             <div className="field" style={{ flex: 3, marginBottom: 0 }}>
               <label>URL</label>

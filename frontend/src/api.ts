@@ -3,10 +3,12 @@ import type {
   Digest,
   Health,
   Interest,
+  NotificationAttempt,
   NotifierConfig,
   PipelineStatus,
   PipelineRun,
   Source,
+  SavedArticle,
   UserProfile,
 } from "./types";
 
@@ -64,6 +66,13 @@ export const api = {
   },
   articleFeedback: (id: string, direction: "more" | "less") =>
     request<Article>(`/articles/${id}/feedback`, { method: "POST", body: JSON.stringify({ direction }) }),
+  savedArticles: () => request<SavedArticle[]>("/saved-articles"),
+  saveArticle: (articleId: string) =>
+    request<SavedArticle>("/saved-articles", { method: "POST", body: JSON.stringify({ article_id: articleId }) }),
+  removeSavedArticle: (articleId: string) =>
+    request<void>(`/saved-articles/${articleId}`, { method: "DELETE" }),
+  updateSavedArticle: (id: string, data: { note?: string; tags?: string[]; is_read?: boolean }) =>
+    request<SavedArticle>(`/saved-articles/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
   // Digests
   digests: () => request<Digest[]>("/digests?limit=20"),
@@ -100,6 +109,8 @@ export const api = {
     request<{ status: string; message: string }>(`/notifier-config/test/${channel}`, {
       method: "POST",
     }),
+  notificationAttempts: (limit = 20) =>
+    request<NotificationAttempt[]>(`/notifiers/attempts?limit=${limit}`),
 
   // Evaluation
   qualityReport: () => request<unknown>("/evaluate/report"),

@@ -4,7 +4,7 @@ import ipaddress
 from typing import Literal, Optional
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def _validate_source_url(value: Optional[str]) -> Optional[str]:
@@ -62,6 +62,18 @@ class SourceCreate(BaseModel):
 
     _source_url = field_validator("url")(_validate_source_url)
 
+    @model_validator(mode="after")
+    def _default_lower_trust_for_web_scraping(self) -> "SourceCreate":
+        """Web-scraped sources default to lower trust than RSS/YouTube.
+
+        Heuristic HTML scraping (see WebFetcher) is materially less reliable
+        than parsing a real feed, so it should rank lower in digests unless
+        the caller explicitly overrides trust_weight.
+        """
+        if self.source_type == "web" and "trust_weight" not in self.model_fields_set:
+            self.trust_weight = 0.85
+        return self
+
 
 class SourceUpdate(BaseModel):
     """Partial update payload for a source (all fields optional)."""
@@ -103,6 +115,35 @@ class ArticleFeedback(BaseModel):
         if value not in {"more", "less"}:
             raise ValueError("Direction must be 'more' or 'less'")
         return value
+
+
+class SavedArticleCreate(BaseModel):
+    article_id: str = Field(min_length=1, max_length=128)
+    note: str = Field(default="", max_length=2000)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("tags")
+    @classmethod
+    def clean_tags(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(tag.strip() for tag in value if tag.strip()))
+
+
+class SavedArticleUpdate(BaseModel):
+    note: Optional[str] = Field(None, max_length=2000)
+    tags: Optional[list[str]] = Field(None, max_length=20)
+    is_read: Optional[bool] = None
+
+    _clean_tags = field_validator("tags")(SavedArticleCreate.clean_tags)
+
+
+class SavedArticleResponse(BaseModel):
+    id: str
+    article: ArticleResponse
+    note: str = ""
+    tags: list[str] = []
+    is_read: bool = False
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
 
 
 class DigestResponse(BaseModel):

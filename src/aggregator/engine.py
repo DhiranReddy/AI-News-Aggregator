@@ -1,6 +1,7 @@
 """Aggregation engine that groups articles by user interests and creates digests."""
 
 import logging
+import re
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -16,6 +17,19 @@ class AggregationEngine:
     # Topic cluster similarity threshold – articles sharing this fraction of
     # words in their titles are considered to be about the same topic.
     TOPIC_SIMILARITY_THRESHOLD = 0.35
+
+    # Small, transparent vocabulary bridge for common AI-news terminology.
+    # It supplements (but never replaces) a user's exact interest keywords.
+    RELATED_TERMS = {
+        "ai": ("artificial intelligence", "machine intelligence"),
+        "artificial intelligence": ("ai", "machine intelligence"),
+        "machine learning": ("ml", "deep learning", "neural network"),
+        "large language model": ("llm", "language model", "foundation model"),
+        "llm": ("large language model", "language model", "foundation model"),
+        "ai agent": ("agentic ai", "autonomous agent", "ai assistant"),
+        "ai agents": ("agentic ai", "autonomous agents", "ai assistant"),
+        "robotics": ("robot", "humanoid", "autonomous vehicle"),
+    }
 
     def __init__(self):
         self.interests = get_user_interests()
@@ -175,25 +189,63 @@ class AggregationEngine:
         text = f"{title} {summary} {content[:1000]}"
 
         for keyword in keywords:
-            if keyword in text:
+            title_match = self._keyword_match_strength(keyword, title)
+            summary_match = self._keyword_match_strength(keyword, summary)
+            content_match = self._keyword_match_strength(keyword, text)
+            if content_match:
                 # Keywords in title are weighted more heavily
-                if keyword in title:
-                    score += 0.4
-                elif keyword in summary:
-                    score += 0.3
+                if title_match:
+                    score += 0.4 * title_match
+                elif summary_match:
+                    score += 0.3 * summary_match
                 else:
-                    score += 0.15
+                    score += 0.15 * content_match
 
         # Boost score if AI categories match interest keywords
         for category in ai_categories:
-            if any(keyword in category for keyword in keywords):
+            if any(self._keyword_match_strength(keyword, category) for keyword in keywords):
                 score += 0.2
 
         for category in source_categories:
-            if any(keyword in category for keyword in keywords):
+            if any(self._keyword_match_strength(keyword, category) for keyword in keywords):
                 score += 0.15
 
         return min(score, 1.0)
+
+    @classmethod
+    def _keyword_match_strength(cls, keyword: str, text: str) -> float:
+        """Return an explainable exact/related-term match score (0.0–1.0).
+
+        Exact phrases score 1.0. Related phrases and singular/plural phrase
+        variants score 0.75, which makes the feed more forgiving without
+        allowing a loose keyword match to dominate ranking.
+        """
+        normalized_keyword = " ".join(re.findall(r"[a-z0-9]+", keyword.lower()))
+        normalized_text = " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+        if not normalized_keyword or not normalized_text:
+            return 0.0
+        if re.search(rf"\b{re.escape(normalized_keyword)}\b", normalized_text):
+            return 1.0
+
+        keyword_tokens = [cls._stem(token) for token in normalized_keyword.split()]
+        text_tokens = {cls._stem(token) for token in normalized_text.split()}
+        if len(keyword_tokens) > 1 and all(token in text_tokens for token in keyword_tokens):
+            return 0.75
+
+        for related in cls.RELATED_TERMS.get(normalized_keyword, ()):
+            normalized_related = " ".join(re.findall(r"[a-z0-9]+", related.lower()))
+            if re.search(rf"\b{re.escape(normalized_related)}\b", normalized_text):
+                return 0.75
+        return 0.0
+
+    @staticmethod
+    def _stem(token: str) -> str:
+        """Apply a deliberately small plural normalisation for phrase matching."""
+        if token.endswith("ies") and len(token) > 4:
+            return token[:-3] + "y"
+        if token.endswith("s") and not token.endswith("ss") and len(token) > 3:
+            return token[:-1]
+        return token
 
     def _calculate_rank_score(self, article: dict, interest_score: float) -> float:
         """

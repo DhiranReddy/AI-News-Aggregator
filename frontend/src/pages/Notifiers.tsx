@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { NotifierConfig } from "../types";
+import type { NotificationAttempt, NotifierConfig } from "../types";
 
 interface ChannelInfo {
   key: string;
@@ -51,6 +51,7 @@ export default function Notifiers() {
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ channel: string; msg: string } | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [attempts, setAttempts] = useState<NotificationAttempt[]>([]);
 
   async function loadConfigs() {
     try {
@@ -62,8 +63,17 @@ export default function Notifiers() {
     }
   }
 
+  async function loadAttempts() {
+    try {
+      setAttempts(await api.notificationAttempts(20));
+    } catch {
+      // Delivery history is supplementary; a failure here shouldn't block the page.
+    }
+  }
+
   useEffect(() => {
     loadConfigs();
+    loadAttempts();
   }, []);
 
   function getConfig(channel: string): NotifierConfig | undefined {
@@ -105,6 +115,7 @@ export default function Notifiers() {
     try {
       const res = await api.testNotifier(channel);
       setTestResult({ channel, msg: res.message });
+      await loadAttempts();
     } catch (e) {
       setError(String(e));
     }
@@ -203,8 +214,48 @@ export default function Notifiers() {
           })}
         </div>
       )}
+
+      <div className="page-head" style={{ marginTop: 40 }}>
+        <h2>Recent deliveries</h2>
+      </div>
+      {attempts.length === 0 ? (
+        <p className="muted">No digest deliveries yet.</p>
+      ) : (
+        <div className="card" style={{ padding: 0 }}>
+          <table className="attempts-table">
+            <tbody>
+              {attempts.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <span className={`pill ${a.success ? "ok" : "bad"}`}>
+                      {a.success ? "Sent" : "Failed"}
+                    </span>
+                  </td>
+                  <td>{a.channel}</td>
+                  <td className="muted">{a.attempted_at ? formatRelativeTime(a.attempted_at) : ""}</td>
+                  <td className="error-text">{a.error ? a.error.substring(0, 100) : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
+}
+
+function formatRelativeTime(dateStr: string): string {
+  const now = Date.now();
+  const then = new Date(dateStr).getTime();
+  if (isNaN(then)) return dateStr;
+  const diffMs = now - then;
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return "just now";
+  if (diffMin < 60) return `${diffMin} min ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `${diffDay}d ago`;
 }
 
 function NotifierForm({
