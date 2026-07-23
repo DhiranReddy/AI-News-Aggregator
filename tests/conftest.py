@@ -127,6 +127,7 @@ pytestmark = pytest.mark.skipif(
 _DB_BACKED_MODULES = (
     os.path.join("tests", "test_quality_evaluation"),
     os.path.join("tests", "test_api_notifier_config"),
+    os.path.join("tests", "test_api_notifiers"),
 )
 
 

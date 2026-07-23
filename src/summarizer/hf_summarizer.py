@@ -8,10 +8,26 @@ from typing import Optional
 from huggingface_hub import InferenceClient
 
 from src.config import config
-from src.retry import async_retry
-from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH
+from src.retry import RETRYABLE_EXCEPTIONS, async_retry
+from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH, build_fallback_result
 
 logger = logging.getLogger(__name__)
+
+
+def _is_transient_hf_error(exc: BaseException) -> bool:
+    """Retry network failures and 5xx/429 responses; skip permanent 4xx errors.
+
+    `HfHubHTTPError` (and its subclasses, e.g. `BadRequestError`) is used for
+    every HTTP failure regardless of status code, so exception *type* alone
+    can't tell a misconfigured model (400) or exhausted quota (402) — which
+    won't succeed no matter how many times we retry — apart from a genuinely
+    transient 429/5xx.
+    """
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    if status is not None:
+        return status >= 500 or status == 429
+    return isinstance(exc, RETRYABLE_EXCEPTIONS)
 
 
 class HFSummarizer:
@@ -43,19 +59,11 @@ class HFSummarizer:
         """
         if not self.client:
             logger.warning("No HuggingFace token configured; skipping AI summarization")
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
         if len(content or "") + len(summary or "") < MIN_MATERIAL_LENGTH:
             logger.debug("Not enough material to summarize '%s'; using fallback", title)
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
         # Build the text to analyze
         text_to_analyze = f"Title: {title}\n"
@@ -106,11 +114,7 @@ class HFSummarizer:
 
         except Exception as e:
             logger.error("HF summarization failed for '%s': %s", title, e)
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
     async def generate_digest_summary(self, articles: list[dict], category: str) -> str:
         """
@@ -146,13 +150,11 @@ class HFSummarizer:
             logger.error("HF digest summary generation failed: %s", e)
             return f"Top {len(articles)} articles in {category}."
 
-    @async_retry()
+    @async_retry(should_retry=_is_transient_hf_error)
     async def _call_hf(self, prompt: str, max_tokens: int):
-        """Call the HuggingFace Inference API, retrying on transient failures.
+        """Call the HuggingFace Inference API, retrying only transient failures.
 
         The client is synchronous, so this runs off the event loop.
-        `HfHubHTTPError` (raised on API failures) subclasses `OSError`, which
-        is already in the default retryable-exception set.
         """
         return await asyncio.to_thread(
             self.client.chat_completion,

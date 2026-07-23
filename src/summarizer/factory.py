@@ -38,8 +38,15 @@ def create_summarizer() -> Summarizer:
     elif backend in {"nvidia", "nim"}:
         summarizer = NVIDIASummarizer()
         model = config.nvidia.model
+    elif backend == "groq":
+        summarizer = LLMSummarizer(
+            api_key=config.groq.api_key,
+            model=config.groq.model,
+            base_url=config.groq.base_url,
+        )
+        model = config.groq.model
     else:
-        supported = "huggingface, openai, nvidia"
+        supported = "huggingface, openai, nvidia, groq"
         raise ValueError(f"Unsupported LLM_BACKEND {backend!r}; expected one of: {supported}")
 
     logger.info("Using %s summarizer (model: %s)", backend, model)

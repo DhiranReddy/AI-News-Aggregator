@@ -1,4 +1,9 @@
-"""AI-powered summarization and categorization using OpenAI."""
+"""AI-powered summarization and categorization using an OpenAI-compatible API.
+
+Used for the OpenAI backend directly, and reused (via constructor overrides)
+for any other backend that speaks the OpenAI chat-completions protocol —
+currently Groq. See src/summarizer/factory.py for backend wiring.
+"""
 
 import json
 import logging
@@ -9,7 +14,7 @@ from openai import AsyncOpenAI
 
 from src.config import config
 from src.retry import async_retry
-from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH
+from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH, build_fallback_result
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +34,17 @@ OPENAI_RETRYABLE_EXCEPTIONS = (
 class LLMSummarizer:
     """Summarize and categorize articles using an LLM."""
 
-    def __init__(self):
-        self.client = AsyncOpenAI(api_key=config.llm.api_key) if config.llm.api_key else None
-        self.model = config.llm.model
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model: Optional[str] = None,
+        base_url: Optional[str] = None,
+    ):
+        """Defaults to the OpenAI backend's config; pass overrides to point
+        this same client at any other OpenAI-compatible API (e.g. Groq)."""
+        resolved_key = api_key if api_key is not None else config.llm.api_key
+        self.model = model if model is not None else config.llm.model
+        self.client = AsyncOpenAI(api_key=resolved_key, base_url=base_url) if resolved_key else None
 
     async def summarize(
         self,
@@ -47,19 +60,11 @@ class LLMSummarizer:
         """
         if not self.client:
             logger.warning("No LLM API key configured; skipping AI summarization")
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
         if len(content or "") + len(summary or "") < MIN_MATERIAL_LENGTH:
             logger.debug("Not enough material to summarize '%s'; using fallback", title)
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
         # Build the text to analyze
         text_to_analyze = f"Title: {title}\n"
@@ -98,11 +103,7 @@ class LLMSummarizer:
 
         except Exception as e:
             logger.error("LLM summarization failed for '%s': %s", title, e)
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
     @async_retry(
         max_attempts=3,
@@ -111,7 +112,11 @@ class LLMSummarizer:
         retryable_exceptions=OPENAI_RETRYABLE_EXCEPTIONS,
     )
     async def _call_llm(self, prompt: str, max_tokens: int = 500) -> str:
-        """Make an LLM API call with retry logic."""
+        """Make an LLM API call with retry logic.
+
+        Only called from summarize(), which already checked self.client.
+        """
+        assert self.client is not None
         response = await self.client.chat.completions.create(
             model=self.model,
             messages=[
@@ -141,7 +146,11 @@ class LLMSummarizer:
         retryable_exceptions=OPENAI_RETRYABLE_EXCEPTIONS,
     )
     async def _call_llm_text(self, prompt: str, max_tokens: int = 300) -> str:
-        """Make an LLM API call returning plain text."""
+        """Make an LLM API call returning plain text.
+
+        Only called from generate_digest_summary(), which already checked self.client.
+        """
+        assert self.client is not None
         response = await self.client.chat.completions.create(
             model=self.model,
             messages=[

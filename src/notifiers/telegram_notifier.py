@@ -106,6 +106,7 @@ class TelegramNotifier(BaseNotifier):
             ]
             if ai_summary:
                 article_lines.append(f"   {self._truncate(ai_summary, 900)}")
+            article_lines.append(f'   <a href="{url}">Read full article →</a>')
             article_lines.append("")
 
             current = self._append_or_split(current, "\n".join(article_lines), messages)

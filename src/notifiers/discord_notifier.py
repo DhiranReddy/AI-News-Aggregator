@@ -71,7 +71,9 @@ class DiscordNotifier(BaseNotifier):
             source = strip_html(article.get("source_name", "Unknown"))
             ai_summary = strip_html(article.get("ai_summary", ""))
 
-            field_value = f"[{source}]({url})\n{ai_summary[:900]}"
+            # Leave headroom below the 1024-char field limit for the source
+            # line and trailing link so neither gets cut off mid-markdown.
+            field_value = f"[{source}]({url})\n{ai_summary[:700]}\n[Read full article →]({url})"
             fields.append(
                 {
                     "name": f"{i}. {title[:100]}",
