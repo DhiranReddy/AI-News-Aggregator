@@ -255,10 +255,15 @@ class ArticleFetcher:
             return True
         return item.published_at >= cutoff
 
+    # Below this length, feed-provided "content" is almost certainly just a
+    # teaser/description rather than the real article body, so full-text
+    # extraction is worth attempting even though `content` is non-empty.
+    TEASER_LENGTH_THRESHOLD = 500
+
     async def _resolve_content(self, item) -> str:
-        """Return article content, extracting full text if missing."""
+        """Return article content, extracting full text if missing or too thin."""
         content = item.content
-        if not content and self.extractor:
+        if (not content or len(content) < self.TEASER_LENGTH_THRESHOLD) and self.extractor:
             extracted = await self.extractor.extract(item.url)
             if extracted:
                 logger.debug("Extracted full content for: %s", item.title)

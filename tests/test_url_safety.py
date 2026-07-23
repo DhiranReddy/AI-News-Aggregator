@@ -3,8 +3,10 @@
 from unittest.mock import patch
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
+from src.api.routers.notifier_config import _assert_safe_webhook_urls
 from src.api.schemas import SourceCreate
 from src.fetchers.url_safety import assert_public_http_url
 
@@ -35,3 +37,36 @@ async def test_fetch_safety_allows_global_dns_result():
     result = [(2, 1, 6, "", ("93.184.216.34", 443, 0, 0))]
     with patch("src.fetchers.url_safety.socket.getaddrinfo", return_value=result):
         await assert_public_http_url("https://example.com/feed")
+
+
+@pytest.mark.asyncio
+async def test_notifier_config_rejects_unsafe_slack_webhook():
+    """Saving a Slack webhook pointed at a local address must be refused."""
+    with pytest.raises(HTTPException) as exc_info:
+        await _assert_safe_webhook_urls("slack", {"webhook_url": "http://localhost/hook"})
+    assert exc_info.value.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_notifier_config_rejects_unsafe_discord_webhook():
+    """Saving a Discord webhook pointed at a local address must be refused.
+
+    The unsafe URL is listed first so this exercises the reject path without
+    depending on a real DNS lookup for a public hostname.
+    """
+    with pytest.raises(HTTPException) as exc_info:
+        await _assert_safe_webhook_urls(
+            "discord",
+            {"webhook_urls": ["http://127.0.0.1/hook", "https://discord.com/api/webhooks/1"]},
+        )
+    assert exc_info.value.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_notifier_config_allows_safe_webhooks():
+    """Public webhook URLs should pass through without raising."""
+    result = [(2, 1, 6, "", ("93.184.216.34", 443, 0, 0))]
+    with patch("src.fetchers.url_safety.socket.getaddrinfo", return_value=result):
+        await _assert_safe_webhook_urls(
+            "slack", {"webhook_url": "https://hooks.slack.com/services/x"}
+        )

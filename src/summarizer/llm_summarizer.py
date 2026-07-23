@@ -4,12 +4,26 @@ import json
 import logging
 from typing import Optional
 
+import openai
 from openai import AsyncOpenAI
 
 from src.config import config
 from src.retry import async_retry
+from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH
 
 logger = logging.getLogger(__name__)
+
+# OpenAI's SDK raises its own exception hierarchy instead of raw httpx
+# exceptions, so the default `async_retry` exception tuple never matches it.
+# These are transient (rate limit, connection drop, 5xx) and safe to retry;
+# sibling classes like AuthenticationError/BadRequestError are deliberately
+# excluded so a bad key or bad request fails fast instead of retrying.
+OPENAI_RETRYABLE_EXCEPTIONS = (
+    openai.APIConnectionError,
+    openai.APITimeoutError,
+    openai.RateLimitError,
+    openai.InternalServerError,
+)
 
 
 class LLMSummarizer:
@@ -39,6 +53,14 @@ class LLMSummarizer:
                 "relevance_score": 0.5,
             }
 
+        if len(content or "") + len(summary or "") < MIN_MATERIAL_LENGTH:
+            logger.debug("Not enough material to summarize '%s'; using fallback", title)
+            return {
+                "ai_summary": summary or content or title,
+                "ai_categories": [],
+                "relevance_score": 0.5,
+            }
+
         # Build the text to analyze
         text_to_analyze = f"Title: {title}\n"
         if summary:
@@ -47,18 +69,15 @@ class LLMSummarizer:
             # Truncate content to avoid token limits
             text_to_analyze += f"Content: {content[:3000]}\n"
 
-        categories_list = (
-            "[ai, tech, science, business, startups, programming, "
-            "security, research, tutorials, reviews, policy, culture, "
-            "finance, gadgets, apple, cloud, devops, data_science, "
-            "blockchain, space, health]"
-        )
         prompt = (
             "Analyze the following news article and provide:\n"
-            "1. A factual 5-6 line summary that makes the article worth opening. "
-            "Use only facts from the article, no speculation, no hype, and no opinions. "
-            "Each line should be short and concrete.\n"
-            f"2. Relevant categories from this list: {categories_list}\n"
+            "1. A factual summary that makes the article worth opening, using ONLY facts "
+            "explicitly present in the article text below. Write as many lines as the "
+            "material supports, up to 6 short, concrete lines — do not pad, speculate, "
+            "hype, or invent details, numbers, quotes, or dates that are not stated in the "
+            "text. If the provided text is too thin to summarize meaningfully, say so in "
+            "one short line instead of fabricating content.\n"
+            f"2. Relevant categories from this list: {CATEGORIES_PROMPT_LIST}\n"
             "3. A relevance score from 0.0 to 1.0 "
             "(how important/newsworthy is this?)\n\n"
             f"Article:\n{text_to_analyze}\n\n"
@@ -85,7 +104,12 @@ class LLMSummarizer:
                 "relevance_score": 0.5,
             }
 
-    @async_retry(max_attempts=3, min_wait=2.0, max_wait=15.0)
+    @async_retry(
+        max_attempts=3,
+        min_wait=2.0,
+        max_wait=15.0,
+        retryable_exceptions=OPENAI_RETRYABLE_EXCEPTIONS,
+    )
     async def _call_llm(self, prompt: str, max_tokens: int = 500) -> str:
         """Make an LLM API call with retry logic."""
         response = await self.client.chat.completions.create(
@@ -110,7 +134,12 @@ class LLMSummarizer:
             raise ValueError("Empty response from LLM")
         return result_text
 
-    @async_retry(max_attempts=3, min_wait=2.0, max_wait=15.0)
+    @async_retry(
+        max_attempts=3,
+        min_wait=2.0,
+        max_wait=15.0,
+        retryable_exceptions=OPENAI_RETRYABLE_EXCEPTIONS,
+    )
     async def _call_llm_text(self, prompt: str, max_tokens: int = 300) -> str:
         """Make an LLM API call returning plain text."""
         response = await self.client.chat.completions.create(

@@ -7,6 +7,7 @@ import httpx
 
 from src.config import config
 from src.notifiers.base import BaseNotifier, strip_html
+from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ class TelegramNotifier(BaseNotifier):
                             "parse_mode": "HTML",
                             "disable_web_page_preview": False,
                         }
-                        response = await client.post(url, json=payload)
+                        response = await self._post(client, url, payload)
                         if response.is_error:
                             logger.error(
                                 "Telegram API rejected message for chat %s: HTTP %s - %s",
@@ -59,6 +60,16 @@ class TelegramNotifier(BaseNotifier):
                         success = False
 
         return success
+
+    @async_retry()
+    async def _post(self, client: httpx.AsyncClient, url: str, payload: dict) -> httpx.Response:
+        """POST to the Telegram API, retrying on transient network failures.
+
+        Deliberately does not raise on 4xx/5xx (Telegram API rejections like a
+        bad chat_id are permanent, not transient) — the caller inspects
+        `response.is_error` itself, same as before this helper existed.
+        """
+        return await client.post(url, json=payload)
 
     def _build_messages(self, digest_data: dict) -> list[str]:
         """Build one or more formatted Telegram messages from digest data."""

@@ -5,7 +5,9 @@ import logging
 import httpx
 
 from src.config import config
+from src.fetchers.url_safety import assert_public_http_url
 from src.notifiers.base import BaseNotifier, strip_html
+from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,12 @@ class SlackNotifier(BaseNotifier):
             logger.warning("Slack notifier is not configured")
             return False
 
+        try:
+            await assert_public_http_url(self.webhook_url)  # type: ignore[arg-type]
+        except ValueError as e:
+            logger.error("Refusing to send Slack digest to unsafe webhook URL: %s", e)
+            return False
+
         blocks = self._build_blocks(digest_data)
         payload = {
             "text": f"📰 {digest_data.get('category', 'News')} Digest",
@@ -35,16 +43,17 @@ class SlackNotifier(BaseNotifier):
 
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
-                response = await client.post(
-                    self.webhook_url,  # type: ignore[arg-type]
-                    json=payload,
-                )
-                response.raise_for_status()
+                await self._post(client, payload)
                 logger.info("Digest sent to Slack successfully")
                 return True
         except Exception as e:
             logger.error("Failed to send Slack message: %s", e)
             return False
+
+    @async_retry()
+    async def _post(self, client: httpx.AsyncClient, payload: dict) -> None:
+        response = await client.post(self.webhook_url, json=payload)  # type: ignore[arg-type]
+        response.raise_for_status()
 
     def _build_blocks(self, digest_data: dict) -> list[dict]:
         """Build Slack Block Kit blocks from digest data."""

@@ -8,6 +8,8 @@ from typing import Optional
 from huggingface_hub import InferenceClient
 
 from src.config import config
+from src.retry import async_retry
+from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +49,14 @@ class HFSummarizer:
                 "relevance_score": 0.5,
             }
 
+        if len(content or "") + len(summary or "") < MIN_MATERIAL_LENGTH:
+            logger.debug("Not enough material to summarize '%s'; using fallback", title)
+            return {
+                "ai_summary": summary or content or title,
+                "ai_categories": [],
+                "relevance_score": 0.5,
+            }
+
         # Build the text to analyze
         text_to_analyze = f"Title: {title}\n"
         if summary:
@@ -54,18 +64,15 @@ class HFSummarizer:
         if content:
             text_to_analyze += f"Content: {content[:2000]}\n"
 
-        categories_list = (
-            "[ai, tech, science, business, startups, programming, "
-            "security, research, tutorials, reviews, policy, culture, "
-            "finance, gadgets, apple, cloud, devops, data_science, "
-            "blockchain, space, health]"
-        )
         prompt = (
             "<s>[INST] Analyze the following news article and provide:\n"
-            "1. A factual 5-6 line summary that makes the article worth opening. "
-            "Use only facts from the article, no speculation, no hype, and no opinions. "
-            "Each line should be short and concrete.\n"
-            f"2. Relevant categories from this list: {categories_list}\n"
+            "1. A factual summary that makes the article worth opening, using ONLY facts "
+            "explicitly present in the article text below. Write as many lines as the "
+            "material supports, up to 6 short, concrete lines — do not pad, speculate, "
+            "hype, or invent details, numbers, quotes, or dates that are not stated in the "
+            "text. If the provided text is too thin to summarize meaningfully, say so in "
+            "one short line instead of fabricating content.\n"
+            f"2. Relevant categories from this list: {CATEGORIES_PROMPT_LIST}\n"
             "3. A relevance score from 0.0 to 1.0 "
             "(how important/newsworthy is this?)\n\n"
             f"Article:\n{text_to_analyze}\n\n"
@@ -76,19 +83,7 @@ class HFSummarizer:
         )
 
         try:
-            # The Hugging Face client is synchronous, so keep it off the event loop.
-            response = await asyncio.to_thread(
-                self.client.chat_completion,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    },
-                ],
-                model=self.model,
-                max_tokens=500,
-                temperature=0.3,
-            )
+            response = await self._call_hf(prompt, max_tokens=500)
 
             result_text = response.choices[0].message.content
             if not result_text:
@@ -144,20 +139,25 @@ class HFSummarizer:
         )
 
         try:
-            response = await asyncio.to_thread(
-                self.client.chat_completion,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    },
-                ],
-                model=self.model,
-                max_tokens=300,
-                temperature=0.3,
-            )
+            response = await self._call_hf(prompt, max_tokens=300)
             return response.choices[0].message.content or ""
 
         except Exception as e:
             logger.error("HF digest summary generation failed: %s", e)
             return f"Top {len(articles)} articles in {category}."
+
+    @async_retry()
+    async def _call_hf(self, prompt: str, max_tokens: int):
+        """Call the HuggingFace Inference API, retrying on transient failures.
+
+        The client is synchronous, so this runs off the event loop.
+        `HfHubHTTPError` (raised on API failures) subclasses `OSError`, which
+        is already in the default retryable-exception set.
+        """
+        return await asyncio.to_thread(
+            self.client.chat_completion,
+            messages=[{"role": "user", "content": prompt}],
+            model=self.model,
+            max_tokens=max_tokens,
+            temperature=0.3,
+        )

@@ -7,6 +7,8 @@ from typing import Optional
 import httpx
 
 from src.config import config
+from src.retry import async_retry
+from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -27,13 +29,20 @@ class NVIDIASummarizer:
         """Return self if API key is set (truthy check compatibility)."""
         return self if self._has_client else None
 
+    @async_retry()
     async def _create_chat_completion(
         self,
         messages: list[dict[str, str]],
         max_tokens: int,
         temperature: float = 0.3,
     ) -> str:
-        """Call NVIDIA's OpenAI-compatible chat completions endpoint."""
+        """Call NVIDIA's OpenAI-compatible chat completions endpoint.
+
+        Lets `httpx.HTTPStatusError` propagate as-is (after logging the body
+        for diagnostics) instead of wrapping it in a generic `RuntimeError` —
+        wrapping would hide it from `@async_retry`'s exception matching, since
+        `httpx.HTTPStatusError` is already in the default retryable set.
+        """
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             response = await client.post(
                 f"{self.base_url}/chat/completions",
@@ -51,11 +60,10 @@ class NVIDIASummarizer:
 
             try:
                 response.raise_for_status()
-            except httpx.HTTPStatusError as exc:
+            except httpx.HTTPStatusError:
                 body = response.text[:500].replace("\n", " ")
-                raise RuntimeError(
-                    f"NVIDIA API returned HTTP {response.status_code}: {body}"
-                ) from exc
+                logger.debug("NVIDIA API returned HTTP %s: %s", response.status_code, body)
+                raise
 
             result_data = response.json()
             result_text = result_data["choices"][0]["message"]["content"]
@@ -87,6 +95,14 @@ class NVIDIASummarizer:
                 "relevance_score": 0.5,
             }
 
+        if len(content or "") + len(summary or "") < MIN_MATERIAL_LENGTH:
+            logger.debug("Not enough material to summarize '%s'; using fallback", title)
+            return {
+                "ai_summary": summary or content or title,
+                "ai_categories": [],
+                "relevance_score": 0.5,
+            }
+
         # Build the text to analyze
         text_to_analyze = f"Title: {title}\n"
         if summary:
@@ -94,18 +110,15 @@ class NVIDIASummarizer:
         if content:
             text_to_analyze += f"Content: {content[:3000]}\n"
 
-        categories_list = (
-            "[ai, tech, science, business, startups, programming, "
-            "security, research, tutorials, reviews, policy, culture, "
-            "finance, gadgets, apple, cloud, devops, data_science, "
-            "blockchain, space, health]"
-        )
         prompt = (
             "Analyze the following news article and provide:\n"
-            "1. A factual 5-6 line summary that makes the article worth opening. "
-            "Use only facts from the article, no speculation, no hype, and no opinions. "
-            "Each line should be short and concrete.\n"
-            f"2. Relevant categories from this list: {categories_list}\n"
+            "1. A factual summary that makes the article worth opening, using ONLY facts "
+            "explicitly present in the article text below. Write as many lines as the "
+            "material supports, up to 6 short, concrete lines — do not pad, speculate, "
+            "hype, or invent details, numbers, quotes, or dates that are not stated in the "
+            "text. If the provided text is too thin to summarize meaningfully, say so in "
+            "one short line instead of fabricating content.\n"
+            f"2. Relevant categories from this list: {CATEGORIES_PROMPT_LIST}\n"
             "3. A relevance score from 0.0 to 1.0 "
             "(how important/newsworthy is this?)\n\n"
             f"Article:\n{text_to_analyze}\n\n"

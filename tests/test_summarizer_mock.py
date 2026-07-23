@@ -68,7 +68,12 @@ async def test_llm_summarizer_success(mock_openai_client):
 
     result = await summarizer.summarize(
         title="AI Breakthrough",
-        content="New AI model achieves breakthrough results",
+        content=(
+            "A new AI model developed by researchers achieved breakthrough results on "
+            "several industry benchmarks this week, according to a paper published "
+            "alongside the announcement. The team said the model outperforms prior "
+            "systems on reasoning tasks while using less compute."
+        ),
     )
     assert result["ai_summary"] == "Line 1\nLine 2\nLine 3\nLine 4\nLine 5"
     assert result["ai_categories"] == ["ai", "tech"]
@@ -82,12 +87,16 @@ async def test_llm_summarizer_empty_response(mock_openai_client_empty):
     summarizer.client = mock_openai_client_empty
     summarizer.model = "gpt-4o-mini"
 
+    content = (
+        "Some content that is long enough to clear the minimum-material floor "
+        "so the summarizer actually calls the LLM instead of skipping it."
+    )
     result = await summarizer.summarize(
         title="Test Article",
-        content="Some content",
+        content=content,
     )
     # Should fall back to content
-    assert result["ai_summary"] == "Some content"
+    assert result["ai_summary"] == content
     assert result["ai_categories"] == []
     assert result["relevance_score"] == 0.5
 
@@ -100,11 +109,15 @@ async def test_llm_summarizer_api_error():
     summarizer.client.chat.completions.create = AsyncMock(side_effect=Exception("API Error"))
     summarizer.model = "gpt-4o-mini"
 
+    content = (
+        "Some content that is long enough to clear the minimum-material floor "
+        "so the summarizer actually calls the LLM instead of skipping it."
+    )
     result = await summarizer.summarize(
         title="Test Article",
-        content="Some content",
+        content=content,
     )
-    assert result["ai_summary"] == "Some content"
+    assert result["ai_summary"] == content
     assert result["ai_categories"] == []
     assert result["relevance_score"] == 0.5
 
@@ -133,6 +146,47 @@ async def test_llm_summarizer_title_only():
         summary=None,
     )
     assert result["ai_summary"] == "Test Article Title"
+
+
+@pytest.mark.asyncio
+async def test_llm_summarizer_skips_llm_when_material_too_thin(mock_openai_client):
+    """Summarizer must not call the LLM on title-only input, even when configured.
+
+    This is the core anti-hallucination guarantee: with no real article text
+    to summarize, the model would otherwise be forced to invent detail to
+    satisfy the prompt's requested line count.
+    """
+    summarizer = LLMSummarizer()
+    summarizer.client = mock_openai_client
+    summarizer.model = "gpt-4o-mini"
+
+    result = await summarizer.summarize(
+        title="Test Article Title",
+        content=None,
+        summary=None,
+    )
+
+    mock_openai_client.chat.completions.create.assert_not_called()
+    assert result["ai_summary"] == "Test Article Title"
+    assert result["ai_categories"] == []
+    assert result["relevance_score"] == 0.5
+
+
+@pytest.mark.asyncio
+async def test_llm_summarizer_skips_llm_when_only_short_teaser(mock_openai_client):
+    """A short RSS-teaser-length summary alone should also skip the LLM call."""
+    summarizer = LLMSummarizer()
+    summarizer.client = mock_openai_client
+    summarizer.model = "gpt-4o-mini"
+
+    result = await summarizer.summarize(
+        title="Test Article Title",
+        content=None,
+        summary="Short teaser.",
+    )
+
+    mock_openai_client.chat.completions.create.assert_not_called()
+    assert result["ai_summary"] == "Short teaser."
 
 
 @pytest.mark.asyncio

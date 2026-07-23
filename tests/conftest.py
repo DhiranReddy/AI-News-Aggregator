@@ -10,6 +10,7 @@ we mark those DB-backed tests as skipped instead of letting them fail with
 
 import os
 
+import httpx
 import pytest
 import pytest_asyncio
 
@@ -20,6 +21,7 @@ from src.db.models import (
     Interest,
     NotificationAttempt,
     PipelineRun,
+    SavedArticle,
     Source,
     User,
     UserNotifierConfig,
@@ -47,7 +49,15 @@ MONGO_AVAILABLE = _mongo_available()
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def _init_beanie():
-    """Initialize Beanie for the session if MongoDB is available."""
+    """Initialize Beanie once per session if MongoDB is available.
+
+    Session-scoped for speed (re-initializing Beanie/Motor per test is slow).
+    This relies on `asyncio_default_fixture_loop_scope`/`asyncio_default_test_loop_scope`
+    being set to "session" in pyproject.toml so every async test shares the
+    same event loop as this fixture — otherwise the Motor client ends up
+    bound to a different loop than the test that uses it and raises
+    "Future attached to a different loop".
+    """
     if not MONGO_AVAILABLE:
         yield
         return
@@ -64,6 +74,7 @@ async def _init_beanie():
         document_models=[
             Source,
             Article,
+            SavedArticle,
             Interest,
             Digest,
             DigestArticle,
@@ -77,6 +88,33 @@ async def _init_beanie():
     client.close()
 
 
+@pytest_asyncio.fixture
+async def api_client():
+    """An httpx.AsyncClient wired directly to the FastAPI app (no real socket).
+
+    Skips the app's lifespan (which calls ``init_db()``) since Beanie is
+    already initialized by ``_init_beanie`` above against the same database.
+    """
+    from src.api.server import app
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
+async def register_user(api_client: httpx.AsyncClient) -> str:
+    """Register a fresh user via the real endpoint and return their bearer token."""
+    import secrets
+
+    email = f"test-{secrets.token_hex(8)}@example.com"
+    response = await api_client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "test-password-123", "name": "Test User"},
+    )
+    response.raise_for_status()
+    return response.json()["api_token"]
+
+
 # Marker applied via ``pytest_collection_modifyitems`` below so the DB tests
 # are skipped cleanly when there is no MongoDB.
 pytestmark = pytest.mark.skipif(
@@ -84,13 +122,18 @@ pytestmark = pytest.mark.skipif(
     reason="No MongoDB reachable - skipping Beanie-backed test",
 )
 
+# Test modules that hit the database (directly or via the API) and should be
+# skipped, not failed, when no MongoDB is reachable.
+_DB_BACKED_MODULES = (
+    os.path.join("tests", "test_quality_evaluation"),
+    os.path.join("tests", "test_api_notifier_config"),
+)
+
 
 def pytest_collection_modifyitems(config, items):
     """Skip DB-backed tests when MongoDB is not available."""
     for item in items:
-        if "mongo" in item.keywords or item.nodeid.startswith(
-            os.path.join("tests", "test_quality_evaluation")
-        ):
+        if "mongo" in item.keywords or item.nodeid.startswith(_DB_BACKED_MODULES):
             item.add_marker(
                 pytest.mark.skipif(
                     not MONGO_AVAILABLE,
