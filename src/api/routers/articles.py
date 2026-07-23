@@ -67,7 +67,12 @@ async def list_articles(
             filter_dict["is_digested"] = digested
         total = await Article.find(filter_dict).count()
         skip = (page - 1) * page_size
-        query = Article.find(filter_dict).sort(-Article.published_at).skip(skip).limit(page_size)
+        query = (
+            Article.find(filter_dict)
+            .sort(-Article.published_at)  # type: ignore[operator]
+            .skip(skip)
+            .limit(page_size)
+        )
         articles = await query.to_list()
 
     result = [await _build_article_response(a) for a in articles]

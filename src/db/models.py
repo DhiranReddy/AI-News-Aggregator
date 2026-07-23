@@ -156,6 +156,40 @@ class Article(Document):
         return f"<Article {self.title[:50]}...>"
 
 
+class SavedArticle(Document):
+    """A user's durable reading-list entry for an article."""
+
+    user_id: str = Field(max_length=128)
+    article_id: str = Field(max_length=128)
+    note: str = Field(default="", max_length=2000)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    is_read: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "saved_articles"
+        use_state_management = True
+        indexes = [
+            IndexModel(
+                [("user_id", ASCENDING), ("article_id", ASCENDING)],
+                unique=True,
+                name="saved_article_user_article_unique",
+            ),
+            "user_id",
+            "created_at",
+        ]
+
+    @before_event(Insert)
+    def set_created_at(self):
+        self.created_at = utcnow()
+        self.updated_at = utcnow()
+
+    @before_event(Replace)
+    def set_updated_at(self):
+        self.updated_at = utcnow()
+
+
 class Interest(Document):
     """User interest/topic to track (scoped to user if user_id is set)."""
 
@@ -203,10 +237,10 @@ class Digest(Document):
         from src.db.models import DigestArticle
 
         das = await DigestArticle.find({"digest.$id": self.id}).to_list()
-        articles = []
+        articles: list[Article] = []
         for da in das:
             article = await da.article.fetch()
-            if article:
+            if isinstance(article, Article):
                 articles.append(article)
         return articles
 

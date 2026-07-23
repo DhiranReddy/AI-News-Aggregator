@@ -5,7 +5,9 @@ import logging
 import httpx
 
 from src.config import config
+from src.fetchers.url_safety import assert_public_http_url
 from src.notifiers.base import BaseNotifier, strip_html
+from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
@@ -33,19 +35,26 @@ class DiscordNotifier(BaseNotifier):
         async with httpx.AsyncClient(timeout=15.0) as client:
             for webhook_url in self.webhook_urls:
                 try:
+                    await assert_public_http_url(webhook_url)
                     payload = {
                         "username": "AI News Aggregator",
                         "avatar_url": "https://cdn-icons-png.flaticon.com/512/21/21601.png",
                         "embeds": [embed],
                     }
-                    response = await client.post(webhook_url, json=payload)
-                    response.raise_for_status()
+                    await self._post_to_webhook(client, webhook_url, payload)
                     logger.info("Digest sent to Discord webhook")
                 except Exception as e:
                     logger.error("Failed to send Discord message: %s", e)
                     success = False
 
         return success
+
+    @async_retry()
+    async def _post_to_webhook(
+        self, client: httpx.AsyncClient, webhook_url: str, payload: dict
+    ) -> None:
+        response = await client.post(webhook_url, json=payload)
+        response.raise_for_status()
 
     def _build_embed(self, digest_data: dict) -> dict:
         """Build a Discord embed from digest data."""

@@ -8,6 +8,7 @@ import aiosmtplib
 
 from src.config import config
 from src.notifiers.base import BaseNotifier, strip_html
+from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
@@ -41,14 +42,7 @@ class EmailNotifier(BaseNotifier):
 
             message.attach(MIMEText(html_content, "html"))
 
-            await aiosmtplib.send(
-                message,
-                hostname=config.email.smtp_host,
-                port=config.email.smtp_port,
-                username=config.email.smtp_user,
-                password=config.email.smtp_password,
-                start_tls=True,
-            )
+            await self._send(message)
 
             logger.info("Digest email sent successfully: %s", digest_data.get("title"))
             return True
@@ -56,6 +50,18 @@ class EmailNotifier(BaseNotifier):
         except Exception as e:
             logger.error("Failed to send digest email: %s", e)
             return False
+
+    @async_retry()
+    async def _send(self, message: MIMEMultipart) -> None:
+        """Send the SMTP message, retrying on transient connection/timeout errors."""
+        await aiosmtplib.send(
+            message,
+            hostname=config.email.smtp_host,
+            port=config.email.smtp_port,
+            username=config.email.smtp_user,
+            password=config.email.smtp_password,
+            start_tls=True,
+        )
 
     def _build_html(self, digest_data: dict) -> str:
         """Build an HTML email from digest data."""

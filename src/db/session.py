@@ -11,6 +11,7 @@ from src.db.models import (
     Interest,
     NotificationAttempt,
     PipelineRun,
+    SavedArticle,
     Source,
     User,
     UserNotifierConfig,
@@ -26,10 +27,11 @@ async def init_db() -> None:
     database = client[config.db.db_name]
 
     await init_beanie(
-        database=database,
+        database=database,  # type: ignore[arg-type]
         document_models=[
             Source,
             Article,
+            SavedArticle,
             Interest,
             Digest,
             DigestArticle,

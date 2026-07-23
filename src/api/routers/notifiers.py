@@ -33,7 +33,7 @@ async def list_notification_attempts(limit: int = Query(50, ge=1, le=200)):
     """List recent notification delivery attempts."""
     attempts = (
         await NotificationAttempt.find()
-        .sort(-NotificationAttempt.attempted_at)
+        .sort(-NotificationAttempt.attempted_at)  # type: ignore[operator]
         .limit(limit)
         .to_list()
     )

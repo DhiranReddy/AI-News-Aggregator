@@ -9,6 +9,7 @@ from src.api.routers import (
     notifier_config,
     notifiers,
     pipeline,
+    saved_articles,
     sources,
 )
 
@@ -21,5 +22,6 @@ __all__ = [
     "notifier_config",
     "notifiers",
     "pipeline",
+    "saved_articles",
     "sources",
 ]

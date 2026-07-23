@@ -200,13 +200,18 @@ class ArticleRepository:
         elif require_published_date:
             filter_dict["published_at"] = {"$ne": None}
 
-        return await Article.find(filter_dict).sort(-Article.relevance_score).limit(top_n).to_list()
+        return (
+            await Article.find(filter_dict)
+            .sort(-Article.relevance_score)  # type: ignore[arg-type]
+            .limit(top_n)
+            .to_list()
+        )
 
     async def get_articles_by_category(self, category: str, limit: int = 10) -> list[Article]:
         """Get articles matching a specific AI category."""
         return (
             await Article.find({"ai_categories": category})
-            .sort(-Article.relevance_score)
+            .sort(-Article.relevance_score)  # type: ignore[arg-type]
             .limit(limit)
             .to_list()
         )
@@ -328,4 +333,9 @@ class DigestRepository:
             query: dict[str, object] = {"$or": [{"user_id": user_id}, {"user_id": None}]}
         else:
             query = {"user_id": None}
-        return await Digest.find(query).sort(-Digest.created_at).limit(limit).to_list()
+        return (
+            await Digest.find(query)
+            .sort(-Digest.created_at)  # type: ignore[operator]
+            .limit(limit)
+            .to_list()
+        )

@@ -29,6 +29,29 @@ def _mask_sensitive(data: dict) -> dict:
     return masked
 
 
+async def _assert_safe_webhook_urls(channel: str, config_data: dict) -> None:
+    """Reject webhook URLs that resolve to private/local network ranges.
+
+    Runs at save time so a scheduled pipeline run never blindly POSTs digest
+    content to an internal address; notifiers also re-check at send time
+    since DNS can change after a URL is saved.
+    """
+    urls: list[str] = []
+    if channel == "slack" and config_data.get("webhook_url"):
+        urls.append(config_data["webhook_url"])
+    elif channel == "discord":
+        urls.extend(u for u in config_data.get("webhook_urls", []) if isinstance(u, str))
+
+    for url in urls:
+        try:
+            await assert_public_http_url(url)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsafe webhook URL: {exc}",
+            ) from exc
+
+
 def _merge_config_data(existing: dict, incoming: dict) -> dict:
     """Keep stored secrets when the UI submits their masked display value on edit."""
     merged = dict(existing)
@@ -94,11 +117,14 @@ async def upsert_notifier_config(
 
     existing = await UserNotifierConfig.find_one({"user_id": str(user.id), "channel": channel})
     if existing:
-        existing.config_data = _merge_config_data(existing.config_data, req.config_data)
+        merged_data = _merge_config_data(existing.config_data, req.config_data)
+        await _assert_safe_webhook_urls(channel, merged_data)
+        existing.config_data = merged_data
         existing.enabled = req.enabled
         await existing.save()
         config = existing
     else:
+        await _assert_safe_webhook_urls(channel, req.config_data)
         config = UserNotifierConfig(
             user_id=str(user.id),
             channel=channel,

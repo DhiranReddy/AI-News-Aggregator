@@ -68,7 +68,12 @@ async def list_pipeline_runs(
     query: dict = {}
     if status_filter:
         query["status"] = status_filter
-    runs = await PipelineRun.find(query).sort(-PipelineRun.started_at).limit(limit).to_list()
+    runs = (
+        await PipelineRun.find(query)
+        .sort(-PipelineRun.started_at)  # type: ignore[operator]
+        .limit(limit)
+        .to_list()
+    )
     return [
         PipelineRunResponse(
             id=str(run.id),
