@@ -98,9 +98,13 @@ class EmailNotifier(BaseNotifier):
                 <p style="color:#6b7280;font-size:13px;margin:0 0 10px 0;">
                     {source} {author_str} {published_str}
                 </p>
-                <p style="color:#374151;font-size:14px;line-height:1.6;margin:0;">
+                <p style="color:#374151;font-size:14px;line-height:1.6;margin:0 0 10px 0;">
                     {ai_summary}
                 </p>
+                <a href="{url}"
+                   style="color:#2563eb;font-size:14px;font-weight:600;text-decoration:none;">
+                    Read full article →
+                </a>
             </div>
             """
 

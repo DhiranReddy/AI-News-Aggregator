@@ -276,6 +276,10 @@ class NotificationAttempt(Document):
     """Delivery attempt for a digest notification channel."""
 
     digest: Link[Digest]
+    # Denormalized from the parent digest's user_id at insert time so this
+    # collection can be scoped per-user without a join on every read; None
+    # means a global (YAML-interests) digest, consistent with Digest.user_id.
+    user_id: Optional[str] = Field(None, max_length=128)
     channel: str = Field(max_length=50)
     success: bool = False
     error: Optional[str] = None
@@ -288,6 +292,7 @@ class NotificationAttempt(Document):
             "channel",
             "success",
             "attempted_at",
+            "user_id",
         ]
 
     def __repr__(self) -> str:

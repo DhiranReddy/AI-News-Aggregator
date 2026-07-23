@@ -2,11 +2,12 @@
 
 import logging
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
+from src.api.routers.auth import get_current_user
 from src.api.schemas import NotificationAttemptResponse, NotifierStatus
 from src.api.state import _fetch_linked_document
-from src.db.models import NotificationAttempt
+from src.db.models import Digest, NotificationAttempt, User
 from src.notifiers.factory import get_configured_notifiers
 
 logger = logging.getLogger(__name__)
@@ -29,10 +30,17 @@ async def list_notifiers():
     "/attempts",
     response_model=list[NotificationAttemptResponse],
 )
-async def list_notification_attempts(limit: int = Query(50, ge=1, le=200)):
-    """List recent notification delivery attempts."""
+async def list_notification_attempts(
+    limit: int = Query(50, ge=1, le=200),
+    user: User = Depends(get_current_user),
+):
+    """List recent notification delivery attempts for the current user.
+
+    Includes global (YAML-interests) attempts, which have no user_id, the
+    same convention already used by DigestRepository.get_recent_digests.
+    """
     attempts = (
-        await NotificationAttempt.find()
+        await NotificationAttempt.find({"$or": [{"user_id": str(user.id)}, {"user_id": None}]})
         .sort(-NotificationAttempt.attempted_at)  # type: ignore[operator]
         .limit(limit)
         .to_list()
@@ -43,7 +51,7 @@ async def list_notification_attempts(limit: int = Query(50, ge=1, le=200)):
         result.append(
             NotificationAttemptResponse(
                 id=str(attempt.id),
-                digest_id=str(digest.id) if digest else "",
+                digest_id=str(digest.id) if isinstance(digest, Digest) else "",
                 channel=attempt.channel,
                 success=attempt.success,
                 error=attempt.error,

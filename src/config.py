@@ -82,7 +82,23 @@ class LLMConfig:
     model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", "gpt-4o-mini"))
     hf_token: Optional[str] = field(default_factory=lambda: os.getenv("HF_TOKEN"))
     hf_model: str = field(
-        default_factory=lambda: os.getenv("HF_MODEL", "mistralai/Mistral-7B-Instruct-v0.3")
+        # mistralai/Mistral-7B-Instruct-v0.3 is no longer served as a chat
+        # model on HF's Inference Providers router (verified: every call
+        # fails with "not a chat model" as of this writing). google/gemma-3-4b-it
+        # is small enough to be sustainable on a free-tier HF account and is
+        # confirmed reachable via chat_completion.
+        default_factory=lambda: os.getenv("HF_MODEL", "google/gemma-3-4b-it")
+    )
+
+
+@dataclass
+class GroqConfig:
+    """Groq's chat completions API is OpenAI-compatible, so it reuses LLMSummarizer."""
+
+    api_key: Optional[str] = field(default_factory=lambda: os.getenv("GROQ_API_KEY"))
+    model: str = field(default_factory=lambda: os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"))
+    base_url: str = field(
+        default_factory=lambda: os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
     )
 
 
@@ -148,6 +164,7 @@ class Config:
     db: DatabaseConfig = field(default_factory=DatabaseConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     nvidia: NVIDIAConfig = field(default_factory=NVIDIAConfig)
+    groq: GroqConfig = field(default_factory=GroqConfig)
     email: EmailConfig = field(default_factory=EmailConfig)
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     discord: DiscordConfig = field(default_factory=DiscordConfig)

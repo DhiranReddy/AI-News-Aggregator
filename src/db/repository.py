@@ -314,6 +314,7 @@ class DigestRepository:
             return
         attempt = NotificationAttempt(
             digest=digest,
+            user_id=digest.user_id,
             channel=channel,
             success=success,
             error=error[:1000] if error else None,

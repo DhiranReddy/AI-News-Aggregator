@@ -8,7 +8,7 @@ import httpx
 
 from src.config import config
 from src.retry import async_retry
-from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH
+from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH, build_fallback_result
 
 logger = logging.getLogger(__name__)
 
@@ -89,19 +89,11 @@ class NVIDIASummarizer:
         """
         if not self.api_key:
             logger.warning("No NVIDIA API key configured; skipping AI summarization")
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
         if len(content or "") + len(summary or "") < MIN_MATERIAL_LENGTH:
             logger.debug("Not enough material to summarize '%s'; using fallback", title)
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
         # Build the text to analyze
         text_to_analyze = f"Title: {title}\n"
@@ -160,11 +152,7 @@ class NVIDIASummarizer:
 
         except Exception as e:
             self._log_api_error(f"Summarization for '{title}'", e)
-            return {
-                "ai_summary": summary or content or title,
-                "ai_categories": [],
-                "relevance_score": 0.5,
-            }
+            return build_fallback_result(title, content, summary)
 
     async def generate_digest_summary(self, articles: list[dict], category: str) -> str:
         """

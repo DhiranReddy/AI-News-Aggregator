@@ -2,12 +2,13 @@
 
 import logging
 from functools import wraps
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import httpx
 from tenacity import (
     AsyncRetrying,
     before_sleep_log,
+    retry_if_exception,
     retry_if_exception_type,
     stop_after_attempt,
     wait_exponential,
@@ -32,6 +33,7 @@ def async_retry(
     min_wait: float = 1.0,
     max_wait: float = 30.0,
     retryable_exceptions: tuple = RETRYABLE_EXCEPTIONS,
+    should_retry: Optional[Callable[[BaseException], bool]] = None,
 ) -> Callable:
     """Decorator for async functions with exponential backoff retry.
 
@@ -39,16 +41,25 @@ def async_retry(
         max_attempts: Maximum number of retry attempts.
         min_wait: Minimum wait time between retries (seconds).
         max_wait: Maximum wait time between retries (seconds).
-        retryable_exceptions: Tuple of exception types to retry on.
+        retryable_exceptions: Tuple of exception types to retry on. Ignored
+            if `should_retry` is given.
+        should_retry: Optional predicate for cases where exception *type*
+            alone can't distinguish transient failures from permanent ones
+            (e.g. a single HTTP error class used for both 5xx and 4xx).
     """
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(func)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            retry_condition = (
+                retry_if_exception(should_retry)
+                if should_retry is not None
+                else retry_if_exception_type(retryable_exceptions)
+            )
             async for attempt in AsyncRetrying(
                 stop=stop_after_attempt(max_attempts),
                 wait=wait_exponential(multiplier=min_wait, max=max_wait),
-                retry=retry_if_exception_type(retryable_exceptions),
+                retry=retry_condition,
                 before_sleep=before_sleep_log(logger, logging.WARNING),
                 reraise=True,
             ):

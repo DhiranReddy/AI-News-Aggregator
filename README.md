@@ -25,7 +25,7 @@ sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
 ## Features
 
 - **Multi-source fetching**: RSS feeds, YouTube channels (via RSS), and web scraping
-- **AI summarization**: Uses Hugging Face, OpenAI, or NVIDIA NIM to summarize articles and assign categories
+- **AI summarization**: Uses Hugging Face, OpenAI, NVIDIA NIM, or Groq to summarize articles and assign categories
 - **Interest-based aggregation**: Matches articles to your predefined interests via keyword scoring
 - **Deduplication**: Prevents duplicate articles within a configurable time window
 - **Freshness filter**: By default, only includes articles with publish dates inside the latest fetch window
@@ -54,12 +54,12 @@ Edit `.env` with your credentials:
 DATABASE_URL=mongodb://localhost:27017/ai_news_aggregator
 MONGO_DB_NAME=ai_news_aggregator
 
-# Required: summarization backend (huggingface, openai, or nvidia)
+# Required: summarization backend (huggingface, openai, nvidia, or groq)
 LLM_BACKEND=huggingface
 
 # Hugging Face
 HF_TOKEN=hf-your-token-here
-HF_MODEL=mistralai/Mistral-7B-Instruct-v0.3
+HF_MODEL=google/gemma-3-4b-it
 
 # OpenAI
 OPENAI_API_KEY=sk-your-token-here
@@ -68,6 +68,10 @@ LLM_MODEL=gpt-4o-mini
 # NVIDIA NIM
 NVIDIA_API_KEY=nvapi-your-token-here
 NVIDIA_MODEL=meta/llama-3.3-70b-instruct
+
+# Groq (OpenAI-compatible API)
+GROQ_API_KEY=gsk-your-token-here
+GROQ_MODEL=llama-3.3-70b-versatile
 
 # Pipeline controls
 FETCH_INTERVAL_MINUTES=360

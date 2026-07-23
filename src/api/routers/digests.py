@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, Query
 
 from src.api.schemas import DigestResponse
 from src.api.state import _fetch_linked_document
-from src.db.models import Digest, DigestArticle, User
+from src.db.models import Article, Digest, DigestArticle, User
 from src.db.repository import DigestRepository
 
 logger = logging.getLogger(__name__)
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/digests", tags=["Digests"])
 
 async def _digest_article_payload(digest_article) -> Optional[dict]:
     article = await _fetch_linked_document(digest_article.article)
-    if not article:
+    if not isinstance(article, Article):
         return None
     return {
         "id": str(article.id),

@@ -65,6 +65,7 @@ export default function Dashboard() {
     ? digests.slice(0, 4).map((d) => ({
         tag: d.category?.toUpperCase() || "AI SIGNAL",
         title: d.title,
+        summary: d.summary || "",
         subtitle: `${d.article_count} stories`,
         time: d.created_at ? formatRelativeTime(d.created_at) : "Latest brief",
         url: d.articles[0]?.url,
@@ -74,6 +75,7 @@ export default function Dashboard() {
     ? recentArticles.slice(0, 4).map((a) => ({
         tag: (a.ai_categories?.[0] || "AI SIGNAL").toUpperCase(),
         title: a.title,
+        summary: a.ai_summary || a.summary || "",
         subtitle: a.source_name || "Unknown source",
         time: a.published_at ? formatRelativeTime(a.published_at) : "Recent",
         url: a.url,
@@ -209,13 +211,14 @@ export default function Dashboard() {
             <div className="card-no">0{i + 1}</div>
             <span className="story-tag">{card.tag}</span>
             <h3>{card.title}</h3>
+            {card.summary && <p className="signal-summary">{card.summary}</p>}
             <div className="story-footer">
               <span>
                 {card.subtitle} · {card.time}
               </span>
               {card.url ? (
                 <a href={card.url} target="_blank" rel="noreferrer">
-                  Read signal ↗
+                  {card.digestId ? "Read top story ↗" : "Read signal ↗"}
                 </a>
               ) : (
                 <Link to="/library">Browse signals ↗</Link>
