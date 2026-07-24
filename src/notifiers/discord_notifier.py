@@ -1,6 +1,7 @@
 """Discord notifier for sending digests via webhooks."""
 
 import logging
+from typing import Optional
 
 import httpx
 
@@ -23,14 +24,15 @@ class DiscordNotifier(BaseNotifier):
     def is_configured(self) -> bool:
         return bool(self.webhook_urls)
 
-    async def send_digest(self, digest_data: dict) -> bool:
+    async def send_digest(self, digest_data: dict) -> tuple[bool, Optional[str]]:
         """Send a digest as a Discord embed."""
         if not self.is_configured():
             logger.warning("Discord notifier is not configured")
-            return False
+            return False, "Discord notifier is not configured"
 
         embed = self._build_embed(digest_data)
         success = True
+        errors: list[str] = []
 
         async with httpx.AsyncClient(timeout=15.0) as client:
             for webhook_url in self.webhook_urls:
@@ -46,8 +48,9 @@ class DiscordNotifier(BaseNotifier):
                 except Exception as e:
                     logger.error("Failed to send Discord message: %s", e)
                     success = False
+                    errors.append(str(e)[:200])
 
-        return success
+        return success, "; ".join(errors)[:500] or None
 
     @async_retry()
     async def _post_to_webhook(

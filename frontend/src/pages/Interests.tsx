@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { titleCase } from "../format";
 import type { Interest } from "../types";
 
 export default function Interests() {
@@ -87,7 +88,7 @@ export default function Interests() {
         <div className="interest-grid">
           {interests.map((i) => (
             <div className={`interest-card ${!i.enabled ? "muted" : ""}`} key={i.id} style={!i.enabled ? { opacity: 0.55 } : {}}>
-              <h3>{i.name}</h3>
+              <h3>{titleCase(i.name)}</h3>
               <div className="interest-keywords">
                 {i.keywords.map((kw) => (
                   <span key={kw}>{kw}</span>

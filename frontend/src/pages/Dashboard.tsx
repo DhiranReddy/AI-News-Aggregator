@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { formatRelativeTime, titleCase } from "../format";
 import type { Article, Digest, Health, Interest, PipelineRun, PipelineStatus } from "../types";
 
 export default function Dashboard() {
@@ -64,9 +65,9 @@ export default function Dashboard() {
   const feedCards = digests.length > 0
     ? digests.slice(0, 4).map((d) => ({
         tag: d.category?.toUpperCase() || "AI SIGNAL",
-        title: d.title,
+        title: d.category ? `${titleCase(d.category)} News Digest` : d.title,
         summary: d.summary || "",
-        subtitle: `${d.article_count} stories`,
+        subtitle: `${d.article_count} ${d.article_count === 1 ? "story" : "stories"}`,
         time: d.created_at ? formatRelativeTime(d.created_at) : "Latest brief",
         url: d.articles[0]?.url,
         digestId: d.id,
@@ -256,15 +257,3 @@ export default function Dashboard() {
   );
 }
 
-function formatRelativeTime(dateStr: string): string {
-  const now = Date.now();
-  const then = new Date(dateStr).getTime();
-  const diffMs = now - then;
-  const diffMin = Math.floor(diffMs / 60000);
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin} min ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDay = Math.floor(diffHr / 24);
-  return `${diffDay}d ago`;
-}

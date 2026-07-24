@@ -61,7 +61,6 @@ def main() -> int:
                 process.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 process.kill()
-    return 0
 
 
 if __name__ == "__main__":

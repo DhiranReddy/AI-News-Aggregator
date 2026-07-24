@@ -3,6 +3,7 @@
 import logging
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from typing import Optional
 
 import aiosmtplib
 
@@ -27,11 +28,11 @@ class EmailNotifier(BaseNotifier):
             ]
         )
 
-    async def send_digest(self, digest_data: dict) -> bool:
+    async def send_digest(self, digest_data: dict) -> tuple[bool, Optional[str]]:
         """Send a digest as an HTML email."""
         if not self.is_configured():
             logger.warning("Email notifier is not configured")
-            return False
+            return False, "Email notifier is not configured"
 
         try:
             html_content = self._build_html(digest_data)
@@ -45,11 +46,11 @@ class EmailNotifier(BaseNotifier):
             await self._send(message)
 
             logger.info("Digest email sent successfully: %s", digest_data.get("title"))
-            return True
+            return True, None
 
         except Exception as e:
             logger.error("Failed to send digest email: %s", e)
-            return False
+            return False, str(e)[:500]
 
     @async_retry()
     async def _send(self, message: MIMEMultipart) -> None:

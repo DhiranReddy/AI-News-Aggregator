@@ -2,6 +2,7 @@
 
 import html
 import logging
+from typing import Optional
 
 import httpx
 
@@ -24,14 +25,15 @@ class TelegramNotifier(BaseNotifier):
     def is_configured(self) -> bool:
         return bool(self.bot_token and self.chat_ids)
 
-    async def send_digest(self, digest_data: dict) -> bool:
+    async def send_digest(self, digest_data: dict) -> tuple[bool, Optional[str]]:
         """Send a digest as a formatted Telegram message."""
         if not self.is_configured():
             logger.warning("Telegram notifier is not configured")
-            return False
+            return False, "Telegram notifier is not configured"
 
         messages = self._build_messages(digest_data)
         success = True
+        errors: list[str] = []
 
         async with httpx.AsyncClient(timeout=15.0) as client:
             for chat_id in self.chat_ids:
@@ -46,20 +48,23 @@ class TelegramNotifier(BaseNotifier):
                         }
                         response = await self._post(client, url, payload)
                         if response.is_error:
+                            error_detail = response.text[:200]
                             logger.error(
                                 "Telegram API rejected message for chat %s: HTTP %s - %s",
                                 chat_id,
                                 response.status_code,
-                                response.text[:500],
+                                error_detail,
                             )
                             success = False
+                            errors.append(f"chat {chat_id}: HTTP {response.status_code}")
                             continue
                         logger.info("Digest sent to Telegram chat %s", chat_id)
                     except Exception as e:
                         logger.error("Failed to send Telegram message to %s: %s", chat_id, e)
                         success = False
+                        errors.append(f"chat {chat_id}: {str(e)[:150]}")
 
-        return success
+        return success, "; ".join(errors)[:500] or None
 
     @async_retry()
     async def _post(self, client: httpx.AsyncClient, url: str, payload: dict) -> httpx.Response:

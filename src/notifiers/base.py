@@ -3,6 +3,7 @@
 import html
 import re
 from abc import ABC, abstractmethod
+from typing import Optional
 
 # Matches any HTML/XML tag, e.g. <p>, <br/>, <a href="...">
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -24,7 +25,7 @@ class BaseNotifier(ABC):
     """Abstract base class for notification channels."""
 
     @abstractmethod
-    async def send_digest(self, digest_data: dict) -> bool:
+    async def send_digest(self, digest_data: dict) -> tuple[bool, Optional[str]]:
         """
         Send a digest notification.
 
@@ -32,7 +33,9 @@ class BaseNotifier(ABC):
             digest_data: Dict with keys: category, title, summary, articles
 
         Returns:
-            True if sent successfully, False otherwise
+            (success, error_message) — error_message is None on success, and
+            a short human-readable reason on failure (persisted so delivery
+            history can show *why* something failed, not just that it did).
         """
         ...
 

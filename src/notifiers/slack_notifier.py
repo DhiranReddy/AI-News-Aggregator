@@ -1,6 +1,7 @@
 """Slack notifier for sending digests via webhook."""
 
 import logging
+from typing import Optional
 
 import httpx
 
@@ -21,17 +22,17 @@ class SlackNotifier(BaseNotifier):
     def is_configured(self) -> bool:
         return bool(self.webhook_url)
 
-    async def send_digest(self, digest_data: dict) -> bool:
+    async def send_digest(self, digest_data: dict) -> tuple[bool, Optional[str]]:
         """Send a digest as a Slack message with blocks."""
         if not self.is_configured():
             logger.warning("Slack notifier is not configured")
-            return False
+            return False, "Slack notifier is not configured"
 
         try:
             await assert_public_http_url(self.webhook_url)  # type: ignore[arg-type]
         except ValueError as e:
             logger.error("Refusing to send Slack digest to unsafe webhook URL: %s", e)
-            return False
+            return False, f"Unsafe webhook URL: {e}"
 
         blocks = self._build_blocks(digest_data)
         payload = {
@@ -45,10 +46,10 @@ class SlackNotifier(BaseNotifier):
             async with httpx.AsyncClient(timeout=15.0) as client:
                 await self._post(client, payload)
                 logger.info("Digest sent to Slack successfully")
-                return True
+                return True, None
         except Exception as e:
             logger.error("Failed to send Slack message: %s", e)
-            return False
+            return False, str(e)[:500]
 
     @async_retry()
     async def _post(self, client: httpx.AsyncClient, payload: dict) -> None:

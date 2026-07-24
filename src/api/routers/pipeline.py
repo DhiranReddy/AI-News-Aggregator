@@ -21,7 +21,29 @@ router = APIRouter(prefix="/pipeline", tags=["Pipeline"])
 
 @router.get("/status", response_model=PipelineStatus)
 async def get_pipeline_status():
-    """Get the current pipeline status."""
+    """Get the current pipeline status.
+
+    In-memory state only reflects what *this process* has seen, and resets
+    to "idle / no scan yet" on every restart — which is wrong whenever the
+    database's scan history clearly says otherwise (and always wrong for the
+    scheduler, which runs in a separate process from the API and never
+    touches this in-memory state at all). Prefer in-memory state only while
+    a run is actually in progress right now; otherwise fall back to the most
+    recent persisted PipelineRun as the source of truth.
+    """
+    if is_pipeline_running():
+        status, last_run, message = pipeline_status()
+        return PipelineStatus(status=status, last_run=last_run, message=message)
+
+    latest = await PipelineRun.find().sort(-PipelineRun.started_at).limit(1).to_list()  # type: ignore[operator]
+    if latest:
+        run = latest[0]
+        return PipelineStatus(
+            status=run.status,
+            last_run=str(run.started_at),
+            message=run.message,
+        )
+
     status, last_run, message = pipeline_status()
     return PipelineStatus(status=status, last_run=last_run, message=message)
 
