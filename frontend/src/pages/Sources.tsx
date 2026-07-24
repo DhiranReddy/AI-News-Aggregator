@@ -152,7 +152,7 @@ export default function Sources() {
               style={{ opacity: s.enabled ? 1 : 0.5 }}
             >
               <div className="source-card-top">
-                <div>
+                <div className="source-card-title">
                   <h3>{s.name}</h3>
                   <div className="source-url">{s.url}</div>
                 </div>

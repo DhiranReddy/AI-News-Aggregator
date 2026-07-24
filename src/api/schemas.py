@@ -173,6 +173,7 @@ class PipelineRunResponse(BaseModel):
     fetched_articles: int = 0
     summarized_articles: int = 0
     summarizer_failures: int = 0
+    fallback_summaries: int = 0
     digests_created: int = 0
     source_results: list[dict] = []
     skipped: list[dict] = []
@@ -213,6 +214,10 @@ class InterestCreate(BaseModel):
 class NotifierStatus(BaseModel):
     name: str
     configured: bool
+    # Masked global (.env-configured) values, present only when `configured`
+    # is true — lets the UI show what's actually delivering when a user
+    # hasn't set up their own per-user config for this channel.
+    config_data: dict = {}
 
 
 class NotificationAttemptResponse(BaseModel):

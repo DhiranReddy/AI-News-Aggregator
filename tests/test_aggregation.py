@@ -236,3 +236,39 @@ def test_match_articles_to_interests_below_threshold(engine):
     ]
     result = engine.match_articles_to_interests(articles)
     assert len(result) == 0
+
+
+def _cross_interest_engine() -> AggregationEngine:
+    engine = AggregationEngine()
+    engine.interests = [
+        {"name": "Interest A", "keywords": ["gpt5"], "enabled": True},
+        {"name": "Interest B", "keywords": ["msft"], "enabled": True},
+    ]
+    return engine
+
+
+def test_cross_interest_duplicate_suppression():
+    """Two different articles about the same story, worded differently
+    enough to each score best into a *different* interest, should still
+    only surface once — not once per interest."""
+    engine = _cross_interest_engine()
+    articles = [
+        {"id": "1", "title": "gpt5 launches today with big updates", "relevance_score": 0.9},
+        {"id": "2", "title": "msft launches today with big updates", "relevance_score": 0.9},
+    ]
+    grouped = engine.match_articles_to_interests(articles)
+    kept_ids = [a["id"] for group in grouped.values() for a in group]
+    assert len(kept_ids) == 1
+
+
+def test_cross_interest_keeps_genuinely_different_stories():
+    """Unrelated stories that happen to match different interests must
+    not be suppressed just because they're processed in the same pass."""
+    engine = _cross_interest_engine()
+    articles = [
+        {"id": "1", "title": "gpt5 launches today with big updates", "relevance_score": 0.9},
+        {"id": "2", "title": "msft reports quarterly earnings decline", "relevance_score": 0.9},
+    ]
+    grouped = engine.match_articles_to_interests(articles)
+    kept_ids = {a["id"] for group in grouped.values() for a in group}
+    assert kept_ids == {"1", "2"}

@@ -118,7 +118,10 @@ class WebFetcher(BaseFetcher):
         )
         title = title_el.get_text(strip=True) if title_el else ""
 
-        if not title:
+        if not title or len(title) < 4:
+            # Titles under 4 chars are almost always nav/button labels
+            # ("Home", "Tags") picked up by the broad selectors below,
+            # not real article headlines.
             raise ValueError("No title found")
 
         # Find link
@@ -176,7 +179,11 @@ class WebFetcher(BaseFetcher):
             "source_name": self.source_name,
         }
 
-        url = url or self.source_url
+        if not url:
+            # Falling back to the page URL would let every article-less
+            # element matched by the broad selectors above silently become
+            # a "story" that all point at the same non-article homepage.
+            raise ValueError("No article link found")
 
         return FetchedItem(
             title=title.strip(),

@@ -68,7 +68,10 @@ async def _init_beanie():
     from src.config import config
 
     client = AsyncIOMotorClient(config.db.url)
-    database = client[config.db.db_name]
+    # A distinct database name on the same cluster, never the one the running
+    # app actually uses — keeps test runs from writing real users/digests/etc.
+    # into production data.
+    database = client[f"{config.db.db_name}-test"]
     await init_beanie(
         database=database,
         document_models=[
@@ -128,6 +131,7 @@ _DB_BACKED_MODULES = (
     os.path.join("tests", "test_quality_evaluation"),
     os.path.join("tests", "test_api_notifier_config"),
     os.path.join("tests", "test_api_notifiers"),
+    os.path.join("tests", "test_api_auth"),
 )
 
 

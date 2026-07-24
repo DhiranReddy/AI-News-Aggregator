@@ -19,6 +19,9 @@ class User(Document):
     password_hash: str = Field(max_length=255)
     name: str = Field(max_length=255, default="")
     api_token: str = Field(max_length=128)
+    token_issued_at: datetime = Field(default_factory=utcnow)
+    failed_login_attempts: int = 0
+    locked_until: Optional[datetime] = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -307,6 +310,7 @@ class PipelineRun(Document):
     fetched_articles: int = 0
     summarized_articles: int = 0
     summarizer_failures: int = 0
+    fallback_summaries: int = 0
     digests_created: int = 0
     # Per-source fetch details
     source_results: list[dict] = Field(default_factory=list)

@@ -99,6 +99,7 @@ class LLMSummarizer:
                 "ai_summary": result.get("summary", summary or title),
                 "ai_categories": result.get("categories", []),
                 "relevance_score": float(result.get("relevance_score", 0.5)),
+                "is_fallback": False,
             }
 
         except Exception as e:

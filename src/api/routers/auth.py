@@ -1,4 +1,4 @@
-"""Authentication endpoints: register, login, get current user."""
+"""Authentication endpoints: register, login, logout, get current user."""
 
 import base64
 import hashlib
@@ -6,6 +6,7 @@ import hmac
 import logging
 import os
 import secrets
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
@@ -15,6 +16,16 @@ from src.db.models import User
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Auth"])
+
+# Lock an account out after this many consecutive failed logins.
+MAX_FAILED_LOGIN_ATTEMPTS = 5
+LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
+# Bearer tokens stop working after this long; the user has to log in again.
+TOKEN_LIFETIME = timedelta(days=30)
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 # --- Schemas ---
@@ -56,6 +67,14 @@ class AuthDependency:
         user = await User.find_one({"api_token": token})
         if not user:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        issued_at = user.token_issued_at
+        if issued_at.tzinfo is None:
+            issued_at = issued_at.replace(tzinfo=timezone.utc)
+        if utcnow() - issued_at > TOKEN_LIFETIME:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token expired, please log in again",
+            )
         return user
 
 
@@ -121,7 +140,23 @@ async def register(req: RegisterRequest) -> UserResponse:
 async def login(req: LoginRequest) -> LoginResponse:
     """Authenticate and return an API token."""
     user = await User.find_one({"email": req.email.lower().strip()})
+
+    if user and user.locked_until:
+        locked_until = user.locked_until
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+        if utcnow() < locked_until:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts. Try again in a few minutes.",
+            )
+
     if not user or not _verify_password(req.password, user.password_hash):
+        if user:
+            user.failed_login_attempts += 1
+            if user.failed_login_attempts >= MAX_FAILED_LOGIN_ATTEMPTS:
+                user.locked_until = utcnow() + LOGIN_LOCKOUT_DURATION
+            await user.save()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -129,6 +164,9 @@ async def login(req: LoginRequest) -> LoginResponse:
 
     # Rotate token on each login for security
     user.api_token = _generate_token()
+    user.token_issued_at = utcnow()
+    user.failed_login_attempts = 0
+    user.locked_until = None
     await user.save()
 
     logger.info("User logged in: %s", user.email)
@@ -142,6 +180,14 @@ async def login(req: LoginRequest) -> LoginResponse:
             created_at=str(user.created_at) if user.created_at else None,
         ),
     )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(user: User = Depends(get_current_user)) -> None:
+    """Invalidate the current token by rotating it to a value only the server knows."""
+    user.api_token = _generate_token()
+    await user.save()
+    logger.info("User logged out: %s", user.email)
 
 
 @router.get("/me")
