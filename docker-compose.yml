@@ -1,28 +1,12 @@
 services:
-  mongodb:
-    image: mongo:7
-    container_name: ai-news-mongodb
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh --quiet
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   app:
     build: .
     container_name: ai-news-aggregator
-    depends_on:
-      mongodb:
-        condition: service_healthy
+    restart: unless-stopped
     env_file: .env
-    environment:
-      DATABASE_URL: mongodb://mongodb:27017/ai_news_aggregator
-    ports:
-      - "8000:8000"
+    # No ports published here — only nginx (the `frontend` service) is
+    # reachable from outside the Docker network; it reverse-proxies /api
+    # to this service internally.
     volumes:
       - ./sources.yaml:/app/sources.yaml
       - ./blocked_keywords.txt:/app/blocked_keywords.txt
@@ -31,18 +15,20 @@ services:
   scheduler:
     build: .
     container_name: ai-news-scheduler
+    restart: unless-stopped
     depends_on:
-      mongodb:
-        condition: service_healthy
-      app:
-        condition: service_started
+      - app
     env_file: .env
-    environment:
-      DATABASE_URL: mongodb://mongodb:27017/ai_news_aggregator
     volumes:
       - ./sources.yaml:/app/sources.yaml
       - ./blocked_keywords.txt:/app/blocked_keywords.txt
     command: python main.py
 
-volumes:
-  mongo_data:
+  frontend:
+    build: ./frontend
+    container_name: ai-news-frontend
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"

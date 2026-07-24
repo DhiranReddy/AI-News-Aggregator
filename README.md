@@ -5,21 +5,25 @@ An AI-powered news aggregator that fetches content from RSS feeds, YouTube chann
 ## Architecture
 
 ```
-sources.yaml ─► Main.py ─► Scheduler ─► Pipeline
+sources.yaml ─► main.py ─► Scheduler ─► Pipeline
                                         │
                         ┌───────────────┼───────────────┐
                         ▼               ▼               ▼
                    Fetchers         Summarizer      Aggregator
-                  (RSS/Web)       (HF/OpenAI/     (Interest-based)
-                                    NVIDIA)
+                  (RSS/Web)      (HF/OpenAI/NVIDIA/  (Interest-based)
+                                     Groq)
                         │               │               │
                         ▼               ▼               ▼
                    ┌──────────────────────────────────────┐
                    │             MongoDB (DB)              │
                    └──────────────────────────────────────┘
                                         │
-                                        ▼
-                               Notifiers (Email/Telegram/Discord/Slack)
+                              ┌─────────┴─────────┐
+                              ▼                    ▼
+                       FastAPI REST API   Notifiers (Email/Telegram/
+                              │              Discord/Slack)
+                              ▼
+                       React frontend
 ```
 
 ## Features
@@ -129,6 +133,8 @@ python main.py --once
 python main.py
 ```
 
+`make app` runs `scripts/dev_app.py`, which starts the FastAPI server (port 8000) and the Vite dev server (port 5174) together and stops both on Ctrl-C. You can also run each independently: `make api` for just the backend, `make frontend` for just the React app.
+
 ## Customizing Sources
 
 Edit `sources.yaml`:
@@ -150,38 +156,73 @@ user_interests:
 ## Project Structure
 
 ```
-├── main.py                     # Entry point with CLI
-├── sources.yaml                # Source & interest configuration
-├── .env                        # Environment variables (gitignored)
-├── pyproject.toml              # Project metadata & dependencies
+├── main.py                      # Entry point with CLI (--once, --api, --preview, ...)
+├── sources.yaml                 # Source & interest configuration
+├── blocked_keywords.txt         # Global keyword blocklist
+├── .env                         # Environment variables (gitignored)
+├── pyproject.toml               # Project metadata & dependencies
+├── Dockerfile                   # Backend image (API + scheduler share this)
+├── docker-compose.yml           # app + scheduler + frontend services
 ├── src/
-│   ├── config.py               # Configuration from env vars
-│   ├── sources_loader.py       # YAML config loader
-│   ├── pipeline.py             # Main orchestrator pipeline
-│   ├── scheduler.py            # Periodic scheduler
+│   ├── config.py                # Configuration from env vars
+│   ├── sources_loader.py        # YAML config loader
+│   ├── scheduler.py             # Periodic scheduler (APScheduler)
+│   ├── retry.py                 # Shared async retry decorator
+│   ├── evaluation.py            # Quality evaluation (dupes, coverage, samples)
+│   ├── pipeline/                # Fetch → summarize → aggregate → notify, staged
+│   │   ├── __init__.py          # NewsPipeline orchestrator + cross-process lock
+│   │   ├── fetch.py             # Article fetch + freshness + extraction + dedup
+│   │   ├── summarize.py         # AI summarization stage
+│   │   ├── aggregate.py         # Digest grouping + delivery
+│   │   ├── sources.py           # Sync sources.yaml into the DB
+│   │   └── blocklist.py         # Blocked-keyword filtering
 │   ├── db/
-│   │   ├── models.py           # Beanie ODM models
-│   │   ├── session.py          # DB session management
-│   │   └── repository.py       # CRUD operations
+│   │   ├── models.py            # Beanie ODM models
+│   │   ├── session.py           # DB session management
+│   │   └── repository.py        # CRUD operations
 │   ├── fetchers/
-│   │   ├── base.py             # Abstract fetcher interface
-│   │   ├── rss_fetcher.py      # RSS/Atom feed fetcher
-│   │   ├── web_fetcher.py      # HTML scraping fetcher
-│   │   └── factory.py          # Fetcher factory
+│   │   ├── base.py              # Abstract fetcher interface
+│   │   ├── rss_fetcher.py       # RSS/Atom feed fetcher (also used for YouTube)
+│   │   ├── web_fetcher.py       # HTML scraping fetcher
+│   │   ├── article_extractor.py # Full-text extraction (trafilatura)
+│   │   ├── url_safety.py        # SSRF guard for outbound fetches
+│   │   └── factory.py           # Fetcher factory
 │   ├── summarizer/
-│   │   ├── factory.py          # Summarizer backend selection
-│   │   ├── hf_summarizer.py    # Hugging Face-powered summarization
-│   │   ├── llm_summarizer.py   # OpenAI-powered summarization
+│   │   ├── __init__.py          # Shared prompts, categories, fallback + markdown cleanup
+│   │   ├── factory.py           # Summarizer backend selection
+│   │   ├── hf_summarizer.py     # Hugging Face-powered summarization
+│   │   ├── llm_summarizer.py    # OpenAI-compatible summarization (OpenAI + Groq)
 │   │   └── nvidia_summarizer.py # NVIDIA NIM-powered summarization
 │   ├── aggregator/
-│   │   └── engine.py           # Interest-matching engine
-│   └── notifiers/
-│       ├── base.py             # Abstract notifier interface
-│       ├── email_notifier.py   # SMTP email notifier
-│       ├── telegram_notifier.py # Telegram bot notifier
-│       ├── discord_notifier.py  # Discord webhook notifier
-│       ├── slack_notifier.py    # Slack webhook notifier
-│       └── factory.py          # Notifier factory
+│   │   └── engine.py            # Interest-matching + cross-source dedup
+│   ├── notifiers/
+│   │   ├── base.py              # Abstract notifier interface
+│   │   ├── email_notifier.py    # SMTP email notifier
+│   │   ├── telegram_notifier.py # Telegram bot notifier
+│   │   ├── discord_notifier.py  # Discord webhook notifier
+│   │   ├── slack_notifier.py    # Slack webhook notifier
+│   │   └── factory.py           # Notifier factory
+│   └── api/
+│       ├── server.py            # FastAPI app + router registration
+│       ├── schemas.py           # Pydantic request/response models
+│       ├── state.py             # In-process pipeline-run state
+│       └── routers/             # auth, sources, articles, digests, interests,
+│                                 # pipeline, saved_articles, notifiers,
+│                                 # notifier_config, evaluate, health
+├── frontend/                     # React + TypeScript + Vite SPA
+│   ├── src/
+│   │   ├── api.ts               # Typed fetch client for the REST API
+│   │   ├── auth.tsx             # Auth context (login/register/logout)
+│   │   ├── format.ts            # Shared display-formatting helpers
+│   │   ├── types.ts             # API response types
+│   │   └── pages/                # Dashboard, Library, Sources, Interests,
+│   │                             # Pipeline, Notifiers, AuthPage
+│   ├── Dockerfile                # Multi-stage build → nginx static serve
+│   └── nginx.conf                # Reverse-proxies /api/ to the backend
+├── scripts/
+│   ├── dev_app.py                # Runs API + frontend dev servers together
+│   └── seed_demo.py              # Seeds realistic demo data for UI testing
+└── tests/                        # pytest suite (skips DB-backed tests if no MongoDB)
 ```
 
 ## REST API
@@ -197,11 +238,19 @@ python main.py --api
 
 ### API Endpoints
 
+Bearer-token auth (`Authorization: Bearer <token>`) is required on every route below except `/auth/register`, `/auth/login`, and `/health*`.
+
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| **Auth** | | |
+| `POST` | `/api/v1/auth/register` | Create an account, returns a bearer token |
+| `POST` | `/api/v1/auth/login` | Log in, returns a bearer token (rate-limited after 5 failed attempts) |
+| `POST` | `/api/v1/auth/logout` | Rotate/invalidate the current token |
+| `GET` | `/api/v1/auth/me` | Get the current user |
 | **System** | | |
 | `GET` | `/api/v1/health` | Health check with DB status & notifiers |
-| `GET` | `/api/v1/interests` | List configured user interests |
+| `GET` | `/api/v1/health/ready` | Readiness probe |
+| `GET` | `/api/v1/sources/health` | Per-source fetch health |
 | **Sources** | | |
 | `GET` | `/api/v1/sources` | List sources (filter by `?enabled=true`) |
 | `GET` | `/api/v1/sources/{id}` | Get source by ID |
@@ -212,14 +261,43 @@ python main.py --api
 | **Articles** | | |
 | `GET` | `/api/v1/articles` | List articles (filter by `?source_id=`, `?category=`, `?digested=`) |
 | `GET` | `/api/v1/articles/{id}` | Get article by ID |
+| `POST` | `/api/v1/articles/{id}/feedback` | Record "more/less like this" feedback |
+| **Saved articles (reading list)** | | |
+| `GET` | `/api/v1/saved-articles` | List the current user's saved articles |
+| `POST` | `/api/v1/saved-articles` | Save an article |
+| `PATCH` | `/api/v1/saved-articles/{id}` | Update a saved article's note/tags/read state |
+| `DELETE` | `/api/v1/saved-articles/{article_id}` | Remove a saved article |
 | **Digests** | | |
 | `GET` | `/api/v1/digests` | List recent digests |
 | `GET` | `/api/v1/digests/{id}` | Get digest by ID |
+| **Interests** | | |
+| `GET` | `/api/v1/interests` | List configured user interests |
+| `GET` | `/api/v1/interests/{id}` | Get an interest by ID |
+| `POST` | `/api/v1/interests` | Create an interest |
+| `PUT` | `/api/v1/interests/{id}` | Update an interest |
+| `DELETE` | `/api/v1/interests/{id}` | Delete an interest |
 | **Pipeline** | | |
-| `GET` | `/api/v1/pipeline/status` | Get pipeline run status |
-| `POST` | `/api/v1/pipeline/run` | Trigger pipeline manually |
+| `GET` | `/api/v1/pipeline/status` | Get current/last pipeline run status |
+| `POST` | `/api/v1/pipeline/run` | Trigger the pipeline manually |
+| `GET` | `/api/v1/pipeline/runs` | List past pipeline runs |
+| `GET` | `/api/v1/pipeline/runs/{id}` | Get a single pipeline run's detail |
+| `POST` | `/api/v1/pipeline/preview` | Run without sending notifications or persisting |
 | **Notifiers** | | |
 | `GET` | `/api/v1/notifiers` | List configured notification channels |
+| `GET` | `/api/v1/notifiers/attempts` | List recent notification delivery attempts |
+| `GET` | `/api/v1/notifier-config` | List per-user notifier configs (masked secrets) |
+| `GET` | `/api/v1/notifier-config/{channel}` | Get one channel's config |
+| `PUT` | `/api/v1/notifier-config/{channel}` | Create/update a channel's config |
+| `DELETE` | `/api/v1/notifier-config/{channel}` | Remove a channel's config |
+| `POST` | `/api/v1/notifier-config/test/{channel}` | Send a test notification |
+| **Quality evaluation** | | |
+| `GET` | `/api/v1/evaluate/report` | Overall quality report |
+| `GET` | `/api/v1/evaluate/articles` | Sample of recent articles for spot-checking |
+| `GET` | `/api/v1/evaluate/duplicates` | Near-duplicate articles found |
+| `GET` | `/api/v1/evaluate/topics` | Topic coverage check |
+| `GET` | `/api/v1/evaluate/coverage` | Per-interest coverage stats |
+
+Full interactive docs (request/response schemas) are always available at `/docs` while the API is running.
 
 ### Example Requests
 
@@ -244,6 +322,34 @@ curl -X POST http://localhost:8000/api/v1/pipeline/run
 # List configured notifiers
 curl http://localhost:8000/api/v1/notifiers
 ```
+
+## Frontend
+
+A React + TypeScript + Vite single-page app lives in `frontend/`. It talks to the REST API above and covers the dashboard, signal library, sources, interests, pipeline monitoring, and notifier setup.
+
+```bash
+cd frontend
+npm install
+npm run dev -- --host 0.0.0.0 --port 5174   # or: make frontend
+```
+
+The dev server proxies nothing on its own — `frontend/src/api.ts` calls the backend directly, so the API (`make api`) must also be running. `make app` starts both together.
+
+```bash
+npm run build      # tsc -b && vite build -> frontend/dist
+npm run preview    # serve the production build locally
+```
+
+## Docker Deployment
+
+`docker-compose.yml` runs three services: `app` (the API, internal-only), `scheduler` (runs the pipeline on a timer), and `frontend` (nginx serving the built SPA and reverse-proxying `/api/` to `app`). Only the `frontend` service publishes a port.
+
+```bash
+cp .env.example .env   # fill in your real credentials first
+docker compose up --build -d
+```
+
+The app is then reachable at `http://localhost/` (nginx on port 80). `sources.yaml` and `blocked_keywords.txt` are bind-mounted into `app`/`scheduler` so you can edit them without rebuilding the image.
 
 ## Pre-configured Sources (20)
 
