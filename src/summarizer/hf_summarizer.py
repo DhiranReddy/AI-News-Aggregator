@@ -9,7 +9,12 @@ from huggingface_hub import InferenceClient
 
 from src.config import config
 from src.retry import RETRYABLE_EXCEPTIONS, async_retry
-from src.summarizer import CATEGORIES_PROMPT_LIST, MIN_MATERIAL_LENGTH, build_fallback_result
+from src.summarizer import (
+    MIN_MATERIAL_LENGTH,
+    build_analyze_prompt,
+    build_digest_prompt,
+    build_fallback_result,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -65,30 +70,8 @@ class HFSummarizer:
             logger.debug("Not enough material to summarize '%s'; using fallback", title)
             return build_fallback_result(title, content, summary)
 
-        # Build the text to analyze
-        text_to_analyze = f"Title: {title}\n"
-        if summary:
-            text_to_analyze += f"Summary: {summary}\n"
-        if content:
-            text_to_analyze += f"Content: {content[:2000]}\n"
-
-        prompt = (
-            "<s>[INST] Analyze the following news article and provide:\n"
-            "1. A factual summary that makes the article worth opening, using ONLY facts "
-            "explicitly present in the article text below. Write as many lines as the "
-            "material supports, up to 6 short, concrete lines — do not pad, speculate, "
-            "hype, or invent details, numbers, quotes, or dates that are not stated in the "
-            "text. If the provided text is too thin to summarize meaningfully, say so in "
-            "one short line instead of fabricating content.\n"
-            f"2. Relevant categories from this list: {CATEGORIES_PROMPT_LIST}\n"
-            "3. A relevance score from 0.0 to 1.0 "
-            "(how important/newsworthy is this?)\n\n"
-            f"Article:\n{text_to_analyze}\n\n"
-            "Respond ONLY with a JSON object in this exact format:\n"
-            '{"summary": "line 1\\nline 2\\nline 3\\nline 4\\nline 5", '
-            '"categories": ["category1", "category2"], '
-            '"relevance_score": 0.0}[/INST]'
-        )
+        body = build_analyze_prompt(title, content, summary, max_content_chars=2000)
+        prompt = f"<s>[INST] {body}[/INST]"
 
         try:
             response = await self._call_hf(prompt, max_tokens=500)
@@ -130,18 +113,7 @@ class HFSummarizer:
         if not self.client:
             return f"Top {len(articles)} articles in {category}."
 
-        articles_text = "\n".join(
-            f"- {a['title']} (Source: {a.get('source_name', 'Unknown')})" for a in articles[:10]
-        )
-
-        prompt = (
-            "<s>[INST] "
-            f"Summarize the key themes and trends from these news "
-            f'articles in the category "{category}":\n\n'
-            f"{articles_text}\n\n"
-            "Provide a brief factual overview of what is happening in this area right now. "
-            "Only use facts visible in the article titles and sources.[/INST]"
-        )
+        prompt = f"<s>[INST] {build_digest_prompt(articles, category)}[/INST]"
 
         try:
             response = await self._call_hf(prompt, max_tokens=300)

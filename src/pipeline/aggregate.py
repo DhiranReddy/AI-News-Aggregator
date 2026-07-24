@@ -15,6 +15,7 @@ from src.db.repository import ArticleRepository, DigestRepository
 from src.notifiers.base import BaseNotifier
 from src.notifiers.factory import get_user_configured_notifiers
 from src.sources_loader import get_user_interests
+from src.summarizer import strip_markdown_lite
 
 logger = logging.getLogger(__name__)
 
@@ -108,9 +109,11 @@ class DigestDistributor:
         """Persist a single digest and optionally send notifications."""
         if self.summarizer and hasattr(self.summarizer, "client") and self.summarizer.client:
             try:
-                digest_data["summary"] = await self.summarizer.generate_digest_summary(
-                    articles=digest_data["articles"],
-                    category=digest_data["category"],
+                digest_data["summary"] = strip_markdown_lite(
+                    await self.summarizer.generate_digest_summary(
+                        articles=digest_data["articles"],
+                        category=digest_data["category"],
+                    )
                 )
             except Exception as e:  # noqa: BLE001
                 logger.warning("Digest summary generation failed: %s", e)
@@ -129,10 +132,10 @@ class DigestDistributor:
         if send_notifications and digest is not None:
             for notifier in notifiers:
                 try:
-                    success = await notifier.send_digest(digest_data)
+                    success, error = await notifier.send_digest(digest_data)
                     channel = type(notifier).__name__.replace("Notifier", "").lower()
                     await digest_repo.record_notification_attempt(
-                        str(digest.id), channel, success=success
+                        str(digest.id), channel, success=success, error=error
                     )
                     if success:
                         await digest_repo.mark_sent(str(digest.id), channel)

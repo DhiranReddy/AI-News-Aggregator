@@ -13,8 +13,10 @@ The public `NewsPipeline` class keeps the same interface used by
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+
+from pymongo.errors import DuplicateKeyError
 
 from src.aggregator.engine import AggregationEngine
 from src.db.models import PipelineRun
@@ -115,6 +117,64 @@ class PipelineRunLog:
         return self.run_id
 
 
+class _PipelineLock:
+    """Cross-process lock so the scheduler and a manual API trigger can
+    never run the pipeline at the same time.
+
+    The in-memory "is running" flag in src/api/state.py only ever guarded
+    the API process against a second click on its own "Scan now" button —
+    the scheduler runs in a completely separate OS process (see
+    docker-compose.yml's `app` vs `scheduler` services) and never touches
+    that flag, so a scheduled run and a manually-triggered run could start
+    within milliseconds of each other with zero coordination. Confirmed
+    this actually happened: two PipelineRun records 60ms apart with
+    identical results. This uses one sentinel document in Mongo — visible
+    to every process — instead.
+    """
+
+    COLLECTION = "pipeline_locks"
+    LOCK_ID = "pipeline"
+    STALE_AFTER = timedelta(hours=2)  # a crashed run shouldn't wedge this forever
+
+    def __init__(self) -> None:
+        self._acquired = False
+
+    def _collection(self):
+        return PipelineRun.get_pymongo_collection().database[self.COLLECTION]
+
+    async def acquire(self) -> bool:
+        """Try to claim the lock. Returns False if another process holds it."""
+        now = datetime.now(timezone.utc)
+        try:
+            await self._collection().insert_one({"_id": self.LOCK_ID, "locked_at": now})
+            self._acquired = True
+            return True
+        except DuplicateKeyError:
+            pass
+
+        # Someone else holds it — steal it only if stale, and only via an
+        # atomic compare-and-swap so two stale-lock stealers can't both win.
+        existing = await self._collection().find_one({"_id": self.LOCK_ID})
+        if existing:
+            locked_at = existing["locked_at"]
+            if locked_at.tzinfo is None:
+                locked_at = locked_at.replace(tzinfo=timezone.utc)
+            if now - locked_at > self.STALE_AFTER:
+                result = await self._collection().find_one_and_update(
+                    {"_id": self.LOCK_ID, "locked_at": existing["locked_at"]},
+                    {"$set": {"locked_at": now}},
+                )
+                self._acquired = result is not None
+                return self._acquired
+        return False
+
+    async def release(self) -> None:
+        if not self._acquired:
+            return
+        await self._collection().delete_one({"_id": self.LOCK_ID})
+        self._acquired = False
+
+
 class NewsPipeline:
     """End-to-end orchestrator: Fetch → Summarize → Aggregate → Notify.
 
@@ -132,6 +192,20 @@ class NewsPipeline:
 
     async def run_once(self, run_id: Optional[str] = None) -> dict[str, int | str]:
         """Execute one complete pipeline cycle with observability."""
+        lock = _PipelineLock()
+        if not await lock.acquire():
+            logger.warning("Pipeline already running in another process; skipping this cycle")
+            if run_id:
+                # A PipelineRun record for this id was already created (by the
+                # API's trigger endpoint) before we got here — resolve it
+                # instead of leaving it stuck at status="running" forever.
+                skipped_log = PipelineRunLog(run_id=run_id)
+                skipped_log.status = "skipped"
+                skipped_log.message = "Another pipeline run was already in progress"
+                skipped_log.finished_at = datetime.now(timezone.utc)
+                await skipped_log.persist()
+            raise RuntimeError("Pipeline is already running in another process")
+
         log = PipelineRunLog(run_id=run_id)
         logger.info("Starting news pipeline cycle...")
 
@@ -187,6 +261,8 @@ class NewsPipeline:
             await log.persist()
             logger.exception("Pipeline cycle failed: %s", e)
             raise
+        finally:
+            await lock.release()
 
     async def dry_run(self) -> list[dict]:
         """Sync sources and fetch articles without summarizing or notifying."""

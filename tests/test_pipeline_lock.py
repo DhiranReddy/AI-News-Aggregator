@@ -1,0 +1,56 @@
+"""Tests for the cross-process pipeline lock.
+
+Found via a real bug: the scheduler and API run in separate OS processes
+(see docker-compose.yml) and the old in-memory "is running" flag only ever
+guarded the API process against itself — two PipelineRun records were found
+60ms apart with identical results, proving the scheduler and a manual
+trigger really can race.
+"""
+
+import pytest
+
+from src.pipeline import _PipelineLock
+
+
+@pytest.mark.asyncio
+async def test_lock_blocks_concurrent_acquisition():
+    lock_a = _PipelineLock()
+    lock_b = _PipelineLock()
+    try:
+        assert await lock_a.acquire() is True
+        assert await lock_b.acquire() is False
+    finally:
+        await lock_a.release()
+        await lock_b.release()
+
+
+@pytest.mark.asyncio
+async def test_lock_is_reacquirable_after_release():
+    lock_a = _PipelineLock()
+    lock_b = _PipelineLock()
+    try:
+        assert await lock_a.acquire() is True
+        await lock_a.release()
+        assert await lock_b.acquire() is True
+    finally:
+        await lock_a.release()
+        await lock_b.release()
+
+
+@pytest.mark.asyncio
+async def test_stale_lock_can_be_stolen():
+    from datetime import datetime, timedelta, timezone
+
+    lock_a = _PipelineLock()
+    lock_b = _PipelineLock()
+    try:
+        assert await lock_a.acquire() is True
+        # Simulate a crashed holder by backdating the lock past STALE_AFTER.
+        stale_time = datetime.now(timezone.utc) - timedelta(hours=3)
+        await lock_a._collection().update_one(
+            {"_id": _PipelineLock.LOCK_ID}, {"$set": {"locked_at": stale_time}}
+        )
+        assert await lock_b.acquire() is True
+    finally:
+        await lock_a.release()
+        await lock_b.release()
