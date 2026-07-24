@@ -1,4 +1,4 @@
-"""Beanie ODM models for the AI News Aggregator (MongoDB)."""
+"""Beanie ODM models for Vector Daily (MongoDB)."""
 
 from datetime import datetime, timezone
 from typing import Optional

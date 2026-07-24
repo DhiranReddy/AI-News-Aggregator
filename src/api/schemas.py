@@ -1,4 +1,4 @@
-"""Pydantic schemas for the AI News Aggregator REST API."""
+"""Pydantic schemas for the Vector Daily REST API."""
 
 import ipaddress
 from typing import Literal, Optional

@@ -23,7 +23,7 @@ export default class ErrorBoundary extends React.Component<React.PropsWithChildr
     return (
       <div className="app-error">
         <div>
-          <div className="signal-brand"><i>◉</i> SIGNAL / AI</div>
+          <div className="signal-brand"><i>◉</i> VECTOR / DAILY</div>
           <h1>The interface hit a snag.</h1>
           <p>{this.state.error.message || "A frontend error stopped this screen from rendering."}</p>
           <button onClick={() => window.location.reload()}>Reload app</button>

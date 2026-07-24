@@ -105,7 +105,7 @@ class SlackNotifier(BaseNotifier):
                 "elements": [
                     {
                         "type": "mrkdwn",
-                        "text": "🤖 *AI News Aggregator* · Curated by AI",
+                        "text": "🤖 *Vector Daily* · Curated by AI",
                     }
                 ],
             }

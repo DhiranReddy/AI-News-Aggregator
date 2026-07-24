@@ -39,7 +39,7 @@ class DiscordNotifier(BaseNotifier):
                 try:
                     await assert_public_http_url(webhook_url)
                     payload = {
-                        "username": "AI News Aggregator",
+                        "username": "Vector Daily",
                         "avatar_url": "https://cdn-icons-png.flaticon.com/512/21/21601.png",
                         "embeds": [embed],
                     }
@@ -91,7 +91,7 @@ class DiscordNotifier(BaseNotifier):
             "color": 0x2563EB,  # Blue color
             "fields": fields,
             "footer": {
-                "text": "AI News Aggregator · Curated by AI",
+                "text": "Vector Daily · Curated by AI",
             },
             "timestamp": digest_data.get("created_at", ""),
         }

@@ -22,7 +22,7 @@ export default function Library() {
         setTotal(response.total);
         setPage(nextPage);
       })
-      .catch(() => setError("The library could not reach the signal station. Try refreshing in a moment."))
+      .catch(() => setError("The library could not reach the server. Try refreshing in a moment."))
       .finally(() => setLoading(false));
   };
 
@@ -86,16 +86,16 @@ export default function Library() {
     <div className="library-page">
       <header className="library-head">
         <div>
-          <span className="section-kicker">THE SIGNAL LIBRARY</span>
+          <span className="section-kicker">THE BRIEFING LIBRARY</span>
           <h1>
             Find your next <em>good read.</em>
           </h1>
-          <p>Everything the station has caught, ready when you are.</p>
+          <p>Everything we've caught, ready when you are.</p>
         </div>
         <div className="library-count">
           <b>{articles.length}</b>
           <span>
-            signals
+            stories
             <br />
             in your library
           </span>
@@ -134,7 +134,7 @@ export default function Library() {
       {error && <div className="library-empty">{error}</div>}
       {!loading && !error && visible.length === 0 && (
         <div className="library-empty">
-          {showSaved ? "No saved signals yet. Star an article to keep it here." : "No signals match that search."}
+          {showSaved ? "No saved stories yet. Star an article to keep it here." : "No stories match that search."}
         </div>
       )}
 
@@ -143,7 +143,7 @@ export default function Library() {
           <article className="library-item" key={article.id}>
             <div className="library-main">
               <div className="library-meta">
-                <span>{article.source_name || "AI SIGNAL"}</span>
+                <span>{article.source_name || "AI PICK"}</span>
                 {article.published_at && (
                   <time>{new Date(article.published_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
                 )}
@@ -182,7 +182,7 @@ export default function Library() {
 
       {!showSaved && articles.length < total && (
         <button className="load-more" disabled={loading} onClick={() => loadPage(page + 1)}>
-          Load more signals ↓
+          Load more stories ↓
         </button>
       )}
     </div>

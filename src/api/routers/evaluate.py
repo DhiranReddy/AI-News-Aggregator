@@ -1,4 +1,4 @@
-"""Quality evaluation endpoints for the AI News Aggregator."""
+"""Quality evaluation endpoints for Vector Daily."""
 
 import logging
 

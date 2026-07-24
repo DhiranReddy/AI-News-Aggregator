@@ -1,4 +1,4 @@
-"""AI News Aggregator - Main entry point.
+"""Vector Daily - Main entry point.
 
 Usage:
     python main.py                          # Start the scheduler (runs periodically)
@@ -103,7 +103,7 @@ async def _run_api_server() -> None:
 async def main() -> None:
     """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="AI News Aggregator - Fetch, summarize, and deliver news digests."
+        description="Vector Daily - Fetch, summarize, and deliver news digests."
     )
     parser.add_argument(
         "--once",
@@ -144,7 +144,7 @@ async def main() -> None:
     args = parser.parse_args()
 
     if args.version:
-        print(f"AI News Aggregator v{__version__}")
+        print(f"Vector Daily v{__version__}")
         return
 
     if args.list_sources:
@@ -199,7 +199,7 @@ async def main() -> None:
         return
 
     # Default: start the scheduler
-    logger.info("Starting AI News Aggregator scheduler...")
+    logger.info("Starting Vector Daily scheduler...")
     await mongo_init_db()
     scheduler = NewsScheduler()
     scheduler.start()

@@ -116,7 +116,7 @@ class TelegramNotifier(BaseNotifier):
 
             current = self._append_or_split(current, "\n".join(article_lines), messages)
 
-        current = self._append_or_split(current, "<i>Curated by AI News Aggregator</i>", messages)
+        current = self._append_or_split(current, "<i>Curated by Vector Daily</i>", messages)
         if current:
             messages.append(current)
 

@@ -12,10 +12,10 @@ import AuthPage from "./pages/AuthPage";
 
 const navLinks = [
   { to: "/", label: "Home", icon: "◈", end: true },
-  { to: "/library", label: "Signal library", icon: "▤" },
+  { to: "/library", label: "Briefing library", icon: "▤" },
   { to: "/interests", label: "My interests", icon: "◌" },
   { to: "/sources", label: "Sources", icon: "⌁" },
-  { to: "/pipeline", label: "Signal engine", icon: "✦" },
+  { to: "/pipeline", label: "Digest engine", icon: "✦" },
   { to: "/notifiers", label: "Dispatch", icon: "↗" },
 ];
 
@@ -46,7 +46,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="app-loading">
-        <div className="signal-brand"><i>◉</i> SIGNAL / AI</div>
+        <div className="signal-brand"><i>◉</i> VECTOR / DAILY</div>
       </div>
     );
   }
@@ -56,8 +56,8 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <div>
-          <div className="signal-brand"><i>◉</i> SIGNAL / AI</div>
-          <div className="station-name">YOUR SIGNAL STATION</div>
+          <div className="signal-brand"><i>◉</i> VECTOR / DAILY</div>
+          <div className="station-name">YOUR DAILY AI BRIEFING</div>
         </div>
         <nav className="nav">
           {navLinks.map((l) => (
@@ -76,7 +76,7 @@ export default function App() {
             <span className="sidebar-user-avatar">{user.email.charAt(0).toUpperCase()}</span>
             <span>
               <b>{user.email.split("@")[0]}</b>
-              <small>Signal operator</small>
+              <small>Daily navigator</small>
             </span>
           </div>
           <button className="sidebar-logout" onClick={logout}>

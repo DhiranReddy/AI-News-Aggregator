@@ -1,4 +1,4 @@
-# AI News Aggregator
+# Vector Daily
 
 An AI-powered news aggregator that fetches content from RSS feeds, YouTube channels, and websites, summarizes articles using a configurable LLM backend, groups them by your interests, and delivers curated digests via email, Telegram, Discord, and Slack.
 

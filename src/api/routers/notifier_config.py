@@ -185,7 +185,7 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
                     payload = {
                         "chat_id": chat_id,
                         "text": (
-                            "🧪 *Test message* from AI News Aggregator!\n\n"
+                            "🧪 *Test message* from Vector Daily!\n\n"
                             "Your Telegram notifier is working correctly."
                         ),
                         "parse_mode": "Markdown",
@@ -206,7 +206,7 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
             await assert_public_http_url(webhook_url)
             payload = {
                 "text": (
-                    "🧪 Test message from AI News Aggregator!\n\n"
+                    "🧪 Test message from Vector Daily!\n\n"
                     "Your Slack notifier is working correctly."
                 ),
             }
@@ -222,7 +222,7 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
                 raise HTTPException(status_code=400, detail="Missing webhook_urls")
             payload = {
                 "content": (
-                    "🧪 **Test message** from AI News Aggregator!\n\n"
+                    "🧪 **Test message** from Vector Daily!\n\n"
                     "Your Discord notifier is working correctly."
                 ),
             }

@@ -1,7 +1,7 @@
 [project]
-name = "ai-news-aggregator"
+name = "vector-daily"
 version = "0.1.0"
-description = "AI-powered news aggregator that fetches from RSS, YouTube, and web sources, summarizes with AI, and delivers digests via email, Telegram, Discord, and Slack."
+description = "Vector Daily — an AI-powered news aggregator that fetches from RSS, YouTube, and web sources, summarizes with AI, and delivers digests via email, Telegram, Discord, and Slack."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

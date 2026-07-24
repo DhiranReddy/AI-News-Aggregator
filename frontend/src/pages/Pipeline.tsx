@@ -53,7 +53,7 @@ export default function Pipeline() {
   return (
     <div>
       <div className="page-head">
-        <h2>Signal Engine</h2>
+        <h2>Digest Engine</h2>
         <button
           className="scan-button"
           onClick={run}
@@ -130,7 +130,7 @@ export default function Pipeline() {
                   >
                     <span className={st.className}>{st.label}</span>
                     <div>
-                      <b>{run.message || "Signal scan"}</b>
+                      <b>{run.message || "Pipeline scan"}</b>
                       <small>
                         Started{" "}
                         {run.started_at

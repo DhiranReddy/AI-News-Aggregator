@@ -41,7 +41,7 @@ export default function Dashboard() {
     try {
       await api.createInterest({ name: term, keywords: [term], enabled: true });
       setNewInterest("");
-      setNotice(`${term} is now part of your signal.`);
+      setNotice(`${term} is now part of your briefing.`);
       await load();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not add that interest.");
@@ -53,9 +53,9 @@ export default function Dashboard() {
     setNotice(null);
     try {
       setStatus(await api.runPipeline());
-      setNotice("Signal scan started. Your briefing will refresh when it completes.");
+      setNotice("Scan started. Your briefing will refresh when it completes.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not start the signal scan.");
+      setNotice(error instanceof Error ? error.message : "Could not start the scan.");
     } finally {
       setLoadingRun(false);
     }
@@ -64,7 +64,7 @@ export default function Dashboard() {
   // Build feed cards from real data: digests first, then recent articles, then none
   const feedCards = digests.length > 0
     ? digests.slice(0, 4).map((d) => ({
-        tag: d.category?.toUpperCase() || "AI SIGNAL",
+        tag: d.category?.toUpperCase() || "AI PICK",
         title: d.category ? `${titleCase(d.category)} News Digest` : d.title,
         summary: d.summary || "",
         subtitle: `${d.article_count} ${d.article_count === 1 ? "story" : "stories"}`,
@@ -74,7 +74,7 @@ export default function Dashboard() {
       }))
     : recentArticles.length > 0
     ? recentArticles.slice(0, 4).map((a) => ({
-        tag: (a.ai_categories?.[0] || "AI SIGNAL").toUpperCase(),
+        tag: (a.ai_categories?.[0] || "AI PICK").toUpperCase(),
         title: a.title,
         summary: a.ai_summary || a.summary || "",
         subtitle: a.source_name || "Unknown source",
@@ -94,15 +94,15 @@ export default function Dashboard() {
         <div>
           <div className="eyebrow">
             <span className="pulse-dot" />
-            GOOD {new Date().getHours() < 12 ? "MORNING" : new Date().getHours() < 18 ? "AFTERNOON" : "EVENING"}, OPERATOR
+            GOOD {new Date().getHours() < 12 ? "MORNING" : new Date().getHours() < 18 ? "AFTERNOON" : "EVENING"}, NAVIGATOR
           </div>
           <h1>
-            {feedCards.length > 0 ? "Your signal is " : "Tune your "}
-            <em>{feedCards.length > 0 ? "clear." : "feed."}</em>
+            {feedCards.length > 0 ? "Your day is " : "Tune your "}
+            <em>{feedCards.length > 0 ? "mapped." : "feed."}</em>
           </h1>
           <p>
             {feedCards.length > 0
-              ? `${feedCards.length} signals from ${health?.sources_count || 0} live sources.`
+              ? `${feedCards.length} stories from ${health?.sources_count || 0} live sources.`
               : "Add topics and scan to start receiving AI-curated briefings."}
           </p>
         </div>
@@ -131,7 +131,7 @@ export default function Dashboard() {
               <b key={interest.id}>{interest.name}</b>
             ))}
             {activeInterests.length === 0 && (
-              <b className="muted-pill">Choose your first signal</b>
+              <b className="muted-pill">Choose your first topic</b>
             )}
             <form onSubmit={addInterest}>
               <input
@@ -140,7 +140,7 @@ export default function Dashboard() {
                 onChange={(e) => setNewInterest(e.target.value)}
                 placeholder="Add topic"
               />
-              <button type="submit">+ Add signal</button>
+              <button type="submit">+ Add topic</button>
             </form>
           </div>
         </div>
@@ -157,7 +157,7 @@ export default function Dashboard() {
       {activeInterests.length === 0 && (
         <section className="onboarding-card">
           <div>
-            <span>FIRST TRANSMISSION</span>
+            <span>FIRST BRIEFING</span>
             <h2>What do you want to keep close?</h2>
             <p>
               Add topics like "AI agents", "robotics", or a company you follow. We'll use them to
@@ -187,13 +187,13 @@ export default function Dashboard() {
       <div className="feed-head">
         <div>
           <span className="section-kicker">
-            {digests.length > 0 ? "TODAY'S TRANSMISSIONS" : recentArticles.length > 0 ? "RECENT SIGNALS" : "YOUR FEED"}
+            {digests.length > 0 ? "TODAY'S BRIEFING" : recentArticles.length > 0 ? "RECENT STORIES" : "YOUR FEED"}
           </span>
           <h2>{digests.length > 0 ? "Worth your attention." : recentArticles.length > 0 ? "From your sources." : "Awaiting first scan."}</h2>
         </div>
         <span className="pipeline-label">
           {status?.status === "running"
-            ? "Signal scan in progress"
+            ? "Scan in progress"
             : totalFetched > 0
             ? `${totalFetched} articles · ${totalDigests} digests`
             : "No data yet"}
@@ -202,7 +202,7 @@ export default function Dashboard() {
 
       {feedCards.length === 0 && (
         <p className="example-note">
-          No signals yet. Add some interests and run your first scan to see AI-curated briefings here.
+          No stories yet. Add some interests and run your first scan to see AI-curated briefings here.
         </p>
       )}
 
@@ -219,10 +219,10 @@ export default function Dashboard() {
               </span>
               {card.url ? (
                 <a href={card.url} target="_blank" rel="noreferrer">
-                  {card.digestId ? "Read top story ↗" : "Read signal ↗"}
+                  {card.digestId ? "Read top story ↗" : "Read story ↗"}
                 </a>
               ) : (
-                <Link to="/library">Browse signals ↗</Link>
+                <Link to="/library">Browse library ↗</Link>
               )}
             </div>
           </article>
@@ -238,13 +238,13 @@ export default function Dashboard() {
               ? `${activeInterests.length} interests are currently shaping what you see. ${
                   totalFetched > 0 ? `Last scan found ${totalFetched} articles.` : ""
                 }`
-              : "Choose a few interests to begin tuning your signal."}
+              : "Choose a few interests to begin tuning your feed."}
           </p>
         </div>
         <div className="activity">
-          <span>STATION ACTIVITY</span>
+          <span>DAILY ACTIVITY</span>
           <p>
-            <b>{digests.length}</b> live digests currently in your station
+            <b>{digests.length}</b> live digests currently in your library
           </p>
           <div>
             {Array.from({ length: 7 }).map((_, i) => (

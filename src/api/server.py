@@ -1,4 +1,4 @@
-"""FastAPI REST API for the AI News Aggregator.
+"""FastAPI REST API for Vector Daily.
 
 This module is intentionally thin: all route handlers live in
 ``src/api/routers`` and shared types/state in ``src/api/schemas`` and
@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AI News Aggregator API",
+    title="Vector Daily API",
     description=(
         "REST API for managing news sources, articles, "
         "digests, and triggering the aggregation pipeline."

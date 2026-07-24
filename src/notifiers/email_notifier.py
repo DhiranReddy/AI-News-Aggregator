@@ -134,7 +134,7 @@ class EmailNotifier(BaseNotifier):
 {articles_html}
 </div>
 <p style="text-align:center;color:#9ca3af;font-size:12px;margin-top:20px;">
-AI News Aggregator · Curated by AI
+Vector Daily · Curated by AI
 </p>
 </div>
 </body>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../auth";
 
-const signals = ["OPENAI", "CHIP LABS", "RESEARCH", "PRODUCTS", "AGENTS", "POLICY"];
+const tickerItems = ["OPENAI", "CHIP LABS", "RESEARCH", "PRODUCTS", "AGENTS", "POLICY"];
 
 export default function AuthPage() {
   const { login, register } = useAuth();
@@ -36,12 +36,12 @@ export default function AuthPage() {
     <div className="landing-shell">
       <nav className="landing-nav">
         <a className="signal-brand" href="#top">
-          <i>◉</i> SIGNAL / AI
+          <i>◉</i> VECTOR / DAILY
         </a>
         <div className="nav-links">
           <a href="#how">How it works</a>
           <a href="#preview">Your brief</a>
-          <a href="#signals">Signals</a>
+          <a href="#topics">Topics</a>
         </div>
         <div className="nav-actions">
           <button className="text-action" onClick={() => openAuth("login")}>
@@ -57,15 +57,15 @@ export default function AuthPage() {
         <section className="landing-hero">
           <div className="hero-copy">
             <div className="eyebrow">
-              <span className="pulse-dot" /> YOUR PERSONAL SIGNAL STATION
+              <span className="pulse-dot" /> YOUR PERSONAL AI BRIEFING
             </div>
             <h1>
               The AI world,
               <br />
-              <em>tuned to you.</em>
+              <em>distilled daily.</em>
             </h1>
             <p>
-              Noise out. Signal in. A smarter way to follow the people, breakthroughs and ideas moving artificial
+              Noise out. Clarity in. A smarter way to follow the people, breakthroughs and ideas moving artificial
               intelligence forward.
             </p>
             <div className="hero-actions">
@@ -91,7 +91,7 @@ export default function AuthPage() {
             </div>
           </div>
           <div className="hero-art">
-            <img src="/signal-station.png" alt="Futuristic AI signal station" />
+            <img src="/signal-station.png" alt="Futuristic AI control station" />
             <div className="orbit orbit-one">
               SCANNING <b>◌</b>
             </div>
@@ -99,11 +99,11 @@ export default function AuthPage() {
           </div>
         </section>
 
-        <section className="signal-strip" id="signals">
-          <span className="strip-label">LIVE SIGNAL</span>
+        <section className="signal-strip" id="topics">
+          <span className="strip-label">ON THE RADAR</span>
           <div className="ticker">
             <div className="ticker-track">
-              {[...signals, ...signals, ...signals].map((s, i) => (
+              {[...tickerItems, ...tickerItems, ...tickerItems].map((s, i) => (
                 <span key={i}>✦ {s}</span>
               ))}
             </div>
@@ -145,7 +145,7 @@ export default function AuthPage() {
               <em>keep up.</em>
             </h2>
             <p>
-              Open one page, understand the shift, and decide where to go deeper. Every signal includes the original
+              Open one page, understand the shift, and decide where to go deeper. Every story includes the original
               source—no dead ends, no mystery rankings.
             </p>
             <div className="brief-notes">
@@ -165,7 +165,7 @@ export default function AuthPage() {
           </div>
           <div className="brief-preview">
             <div className="preview-top">
-              <span>YOUR MORNING SIGNAL</span>
+              <span>YOUR MORNING BRIEFING</span>
               <b>09:42</b>
             </div>
             <div className="preview-interest">
@@ -177,14 +177,14 @@ export default function AuthPage() {
               <h3>Small, capable models are changing the economics of everyday AI.</h3>
               <p>The practical advantage is moving from benchmark to workflow.</p>
               <footer>
-                The Decoder <b>Read signal ↗</b>
+                The Decoder <b>Read story ↗</b>
               </footer>
             </article>
             <article>
               <span>02 / RESEARCH</span>
               <h3>A new way to make long-context reasoning feel less expensive.</h3>
               <footer>
-                Import AI <b>Read signal ↗</b>
+                Import AI <b>Read story ↗</b>
               </footer>
             </article>
           </div>
@@ -200,7 +200,7 @@ export default function AuthPage() {
             </h2>
           </div>
           <div>
-            <p>Start with a few topics. Change your mind whenever you like. The station keeps listening.</p>
+            <p>Start with a few topics. Change your mind whenever you like. We keep listening.</p>
             <button className="lime-button" onClick={() => openAuth("register")}>
               Start tuning in <span>↗</span>
             </button>
@@ -209,9 +209,9 @@ export default function AuthPage() {
 
         <footer className="landing-footer">
           <a className="signal-brand" href="#top">
-            <i>◉</i> SIGNAL / AI
+            <i>◉</i> VECTOR / DAILY
           </a>
-          <span>Less noise. Better signal.</span>
+          <span>Less noise. Better direction.</span>
           <a href="#top">Back to top ↑</a>
         </footer>
       </main>
@@ -222,8 +222,8 @@ export default function AuthPage() {
             <button className="close-auth" onClick={() => setShowAuth(false)}>
               ×
             </button>
-            <div className="auth-signal">SIGNAL / AI</div>
-            <h2>{mode === "login" ? "Welcome back." : "Find your signal."}</h2>
+            <div className="auth-signal">VECTOR / DAILY</div>
+            <h2>{mode === "login" ? "Welcome back." : "Find your daily vector."}</h2>
             <p>{mode === "login" ? "Your next useful idea is waiting." : "Start with a feed built around your curiosity."}</p>
             <div className="mode-switch">
               <button className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>
@@ -263,7 +263,7 @@ export default function AuthPage() {
                 />
               </label>
               <button className="lime-button auth-submit" disabled={busy}>
-                {busy ? "Connecting…" : mode === "login" ? "Enter your station" : "Create my signal"} <span>↗</span>
+                {busy ? "Connecting…" : mode === "login" ? "Enter your briefing" : "Create my briefing"} <span>↗</span>
               </button>
             </form>
           </div>
