@@ -82,6 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
+    if (token) {
+      // Best-effort: invalidate the token server-side, but don't block
+      // logging out locally if the network call fails.
+      fetch(`${BASE}/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
     localStorage.removeItem(STORAGE_KEY);
     setToken(null);
     setUser(null);

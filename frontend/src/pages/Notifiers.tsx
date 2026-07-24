@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { NotificationAttempt, NotifierConfig } from "../types";
+import type { NotificationAttempt, NotifierConfig, NotifierStatus } from "../types";
 
 interface ChannelInfo {
   key: string;
@@ -47,6 +47,7 @@ const CHANNELS: ChannelInfo[] = [
 
 export default function Notifiers() {
   const [configs, setConfigs] = useState<NotifierConfig[]>([]);
+  const [globalNotifiers, setGlobalNotifiers] = useState<NotifierStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ channel: string; msg: string } | null>(null);
@@ -55,7 +56,9 @@ export default function Notifiers() {
 
   async function loadConfigs() {
     try {
-      setConfigs(await api.notifierConfigs());
+      const [configs, global] = await Promise.all([api.notifierConfigs(), api.globalNotifiers()]);
+      setConfigs(configs);
+      setGlobalNotifiers(global);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -78,6 +81,10 @@ export default function Notifiers() {
 
   function getConfig(channel: string): NotifierConfig | undefined {
     return configs.find((c) => c.channel === channel);
+  }
+
+  function getGlobalStatus(channel: string): NotifierStatus | undefined {
+    return globalNotifiers.find((n) => n.name.toLowerCase() === channel && n.configured);
   }
 
   async function saveConfig(channel: string, configData: Record<string, unknown>) {
@@ -152,6 +159,7 @@ export default function Notifiers() {
         <div className="notifier-grid">
           {CHANNELS.map((ch) => {
             const cfg = getConfig(ch.key);
+            const globalStatus = !cfg ? getGlobalStatus(ch.key) : undefined;
             const isExpanded = expanded[ch.key] || false;
 
             return (
@@ -165,6 +173,8 @@ export default function Notifiers() {
                   <div className="notifier-status">
                     {cfg ? (
                       <span className="pill ok">Configured</span>
+                    ) : globalStatus ? (
+                      <span className="pill ok">Active · shared config</span>
                     ) : (
                       <span className="pill warn">Not set up</span>
                     )}
@@ -172,10 +182,25 @@ export default function Notifiers() {
                 </div>
                 <div className="notifier-purpose"><b>How it helps</b><span>{ch.howItHelps}</span></div>
 
-                {cfg && (
+                {globalStatus && (
+                  <p className="muted" style={{ fontSize: 12, margin: "0 0 14px" }}>
+                    You haven't set up your own {ch.label} connection, but digests are already
+                    being delivered through the server's shared configuration below. Add your own
+                    to use a different destination instead.
+                  </p>
+                )}
+
+                {(cfg || globalStatus) && (
                   <div className="configured-values">
-                    <span>Saved configuration</span>
-                    {ch.fields.map((field) => <div key={field.name}><b>{field.label}:</b> <code>{formatValue(cfg.config_data[field.name])}</code></div>)}
+                    <span>{cfg ? "Saved configuration" : "Shared configuration in use"}</span>
+                    {ch.fields.map((field) => (
+                      <div key={field.name}>
+                        <b>{field.label}:</b>{" "}
+                        <code>
+                          {formatValue((cfg ?? globalStatus)?.config_data?.[field.name])}
+                        </code>
+                      </div>
+                    ))}
                   </div>
                 )}
 
@@ -196,7 +221,7 @@ export default function Notifiers() {
                 {!cfg && (
                   <div className="notifier-actions">
                     <button className="btn primary" onClick={() => toggleExpand(ch.key)}>
-                      Configure
+                      {globalStatus ? "Use my own instead" : "Configure"}
                     </button>
                   </div>
                 )}

@@ -127,6 +127,28 @@ class AggregationEngine:
             # Suppress near-duplicate articles so the digest stays diverse
             grouped[interest_name] = self._suppress_duplicate_topics(grouped[interest_name])
 
+        # A single article only ever lands in one interest group (its best
+        # match), but two *different* articles from different outlets
+        # covering the same story can each score best into a *different*
+        # interest if they're worded differently. The per-group suppression
+        # above can't catch that, so run one more pass across all groups:
+        # once a story's been kept for one interest, drop near-duplicates of
+        # it from every interest processed after.
+        seen_articles: list[dict] = []
+        for interest_name in grouped:
+            kept: list[dict] = []
+            for article in grouped[interest_name]:
+                title = (article.get("title") or "").lower()
+                if any(
+                    self._title_similarity(title, (seen.get("title") or "").lower())
+                    >= self.TOPIC_SIMILARITY_THRESHOLD
+                    for seen in seen_articles
+                ):
+                    continue
+                kept.append(article)
+                seen_articles.append(article)
+            grouped[interest_name] = kept
+
         return dict(grouped)
 
     def build_digest_data(

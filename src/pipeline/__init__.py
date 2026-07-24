@@ -44,6 +44,7 @@ class PipelineRunLog:
         self.fetched_articles: int = 0
         self.summarized_articles: int = 0
         self.summarizer_failures: int = 0
+        self.fallback_summaries: int = 0
         self.digests_created: int = 0
         # Per-source detail
         self.source_results: list[dict] = []
@@ -84,6 +85,7 @@ class PipelineRunLog:
             "fetched_articles": self.fetched_articles,
             "summarized_articles": self.summarized_articles,
             "summarizer_failures": self.summarizer_failures,
+            "fallback_summaries": self.fallback_summaries,
             "digests_created": self.digests_created,
             "source_results": self.source_results,
             "skipped": self.skipped,
@@ -100,6 +102,7 @@ class PipelineRunLog:
         run.fetched_articles = self.fetched_articles
         run.summarized_articles = self.summarized_articles
         run.summarizer_failures = self.summarizer_failures
+        run.fallback_summaries = self.fallback_summaries
         run.digests_created = self.digests_created
         run.source_results = self.source_results
         run.skipped = self.skipped
@@ -157,6 +160,7 @@ class NewsPipeline:
             summary_result = await self.summarizer_stage.summarize_all_with_log(articles)
             log.summarized_articles = summary_result["success_count"]
             log.summarizer_failures = summary_result["failure_count"]
+            log.fallback_summaries = summary_result["fallback_count"]
 
             # 4. Aggregate into digests
             digests = await self.distributor.run(send_notifications=True)

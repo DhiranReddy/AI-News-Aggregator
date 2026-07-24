@@ -5,6 +5,7 @@ import type {
   Interest,
   NotificationAttempt,
   NotifierConfig,
+  NotifierStatus,
   PipelineStatus,
   PipelineRun,
   Source,
@@ -94,6 +95,9 @@ export const api = {
   pipelineRunDetail: (id: string) => request<PipelineRun>(`/pipeline/runs/${id}`),
   runPipeline: () => request<PipelineStatus>("/pipeline/run", { method: "POST" }),
   previewPipeline: () => request<{ digests: unknown[]; count: number }>("/pipeline/preview", { method: "POST" }),
+
+  // Global (.env-configured) notifier status
+  globalNotifiers: () => request<NotifierStatus[]>("/notifiers"),
 
   // Notifier Config (per-user)
   notifierConfigs: () => request<NotifierConfig[]>("/notifier-config"),

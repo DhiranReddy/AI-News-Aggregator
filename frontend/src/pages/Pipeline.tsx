@@ -162,6 +162,10 @@ export default function Pipeline() {
                           <b>{run.summarizer_failures}</b>
                           <span>Summarizer failures</span>
                         </div>
+                        <div className={`run-detail-stat${run.fallback_summaries > 0 ? " warn" : ""}`}>
+                          <b>{run.fallback_summaries}</b>
+                          <span>Fell back to non-AI text</span>
+                        </div>
                         <div className="run-detail-stat">
                           <b>{run.digests_created}</b>
                           <span>Digests created</span>

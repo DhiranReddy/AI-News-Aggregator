@@ -57,4 +57,5 @@ def build_fallback_result(title: str, content: Optional[str], summary: Optional[
         "ai_summary": text,
         "ai_categories": [],
         "relevance_score": 0.5,
+        "is_fallback": True,
     }

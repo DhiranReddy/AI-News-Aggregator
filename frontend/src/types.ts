@@ -80,6 +80,7 @@ export interface PipelineRun {
   fetched_articles: number;
   summarized_articles: number;
   summarizer_failures: number;
+  fallback_summaries: number;
   digests_created: number;
   source_results: { source_name: string; item_count: number; error?: string | null; timestamp?: string }[];
   skipped: { title: string; reason: string; source: string }[];
@@ -90,6 +91,7 @@ export interface PipelineRun {
 export interface NotifierStatus {
   name: string;
   configured: boolean;
+  config_data: Record<string, unknown>;
 }
 
 export interface Health {
