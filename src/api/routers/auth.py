@@ -104,9 +104,7 @@ def _generate_token() -> str:
 def _hash_password(password: str) -> str:
     """Hash a password using a versioned PBKDF2-SHA256 record."""
     salt = os.urandom(16)
-    key = hashlib.pbkdf2_hmac(
-        "sha256", password.encode("utf-8"), salt, PASSWORD_HASH_ITERATIONS
-    )
+    key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PASSWORD_HASH_ITERATIONS)
     encoded = base64.b64encode(salt + key).decode("ascii")
     return f"pbkdf2_sha256${PASSWORD_HASH_ITERATIONS}${encoded}"
 
