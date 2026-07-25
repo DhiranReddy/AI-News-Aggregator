@@ -2,8 +2,9 @@
 
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from src.api.routers.auth import get_current_admin
 from src.api.schemas import (
     HealthResponse,
     NotifierStatus,
@@ -67,7 +68,7 @@ async def health_check():
 
 
 @router.get("/sources/health", response_model=list[SourceHealthResponse])
-async def list_source_health():
+async def list_source_health(_=Depends(get_current_admin)):
     """List health status for all sources."""
     repo = SourceRepository()
     sources = await repo.list_sources()

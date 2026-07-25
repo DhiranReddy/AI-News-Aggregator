@@ -1,9 +1,28 @@
 services:
+  mongo:
+    image: mongo:8.0
+    container_name: vector-daily-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"db.adminCommand('ping').ok\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   app:
     build: .
     container_name: vector-daily-app
     restart: unless-stopped
     env_file: .env
+    depends_on:
+      mongo:
+        condition: service_healthy
     # No ports published here — only nginx (the `frontend` service) is
     # reachable from outside the Docker network; it reverse-proxies /api
     # to this service internally.
@@ -17,7 +36,8 @@ services:
     container_name: vector-daily-scheduler
     restart: unless-stopped
     depends_on:
-      - app
+      mongo:
+        condition: service_healthy
     env_file: .env
     volumes:
       - ./sources.yaml:/app/sources.yaml
@@ -29,6 +49,10 @@ services:
     container_name: vector-daily-frontend
     restart: unless-stopped
     depends_on:
-      - app
+      app:
+        condition: service_started
     ports:
       - "80:80"
+
+volumes:
+  mongo_data:

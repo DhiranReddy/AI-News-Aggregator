@@ -4,8 +4,9 @@ import logging
 from typing import Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from src.api.routers.auth import get_current_admin
 from src.api.schemas import SourceCreate, SourceResponse, SourceUpdate
 from src.db.repository import SourceRepository
 from src.sources_loader import get_enabled_sources
@@ -35,7 +36,7 @@ def _source_response(source) -> SourceResponse:
 
 
 @router.get("", response_model=list[SourceResponse])
-async def list_sources(enabled: Optional[bool] = None):
+async def list_sources(enabled: Optional[bool] = None, _=Depends(get_current_admin)):
     """List all sources, optionally filtered by enabled status."""
     repo = SourceRepository()
     all_sources = await repo.list_sources()
@@ -45,7 +46,7 @@ async def list_sources(enabled: Optional[bool] = None):
 
 
 @router.get("/{source_id}", response_model=SourceResponse)
-async def get_source(source_id: str):
+async def get_source(source_id: str, _=Depends(get_current_admin)):
     """Get a source by ID."""
     repo = SourceRepository()
     source = await repo.get_source_by_id(source_id)
@@ -55,7 +56,7 @@ async def get_source(source_id: str):
 
 
 @router.post("", response_model=SourceResponse, status_code=201)
-async def create_source(source: SourceCreate):
+async def create_source(source: SourceCreate, _=Depends(get_current_admin)):
     """Create a new source."""
     repo = SourceRepository()
     existing = await repo.get_source_by_url(source.url)
@@ -75,7 +76,7 @@ async def create_source(source: SourceCreate):
 
 
 @router.put("/{source_id}", response_model=SourceResponse)
-async def update_source(source_id: str, source: SourceUpdate):
+async def update_source(source_id: str, source: SourceUpdate, _=Depends(get_current_admin)):
     """Update an existing source (partial updates supported)."""
     repo = SourceRepository()
     existing = await repo.get_source_by_id(source_id)
@@ -95,7 +96,7 @@ async def update_source(source_id: str, source: SourceUpdate):
 
 
 @router.delete("/{source_id}", status_code=204)
-async def delete_source(source_id: str):
+async def delete_source(source_id: str, _=Depends(get_current_admin)):
     """Delete a source and its articles (including junction records)."""
     from src.db.models import Article, DigestArticle, Source
 
@@ -128,7 +129,7 @@ def _is_valid(raw: str) -> bool:
 
 
 @router.post("/reload", response_model=dict)
-async def reload_sources():
+async def reload_sources(_=Depends(get_current_admin)):
     """Reload sources from the YAML config file into the database."""
     repo = SourceRepository()
     sources = get_enabled_sources()

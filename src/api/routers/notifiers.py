@@ -4,7 +4,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Query
 
-from src.api.routers.auth import get_current_user
+from src.api.routers.auth import get_current_admin, get_current_user
 from src.api.routers.notifier_config import _mask_sensitive
 from src.api.schemas import NotificationAttemptResponse, NotifierStatus
 from src.api.state import _fetch_linked_document
@@ -36,7 +36,7 @@ def _global_config_snapshot(notifier) -> dict:
 
 
 @router.get("", response_model=list[NotifierStatus])
-async def list_notifiers():
+async def list_notifiers(_=Depends(get_current_admin)):
     """List all available notifiers and their configuration status."""
     return [
         NotifierStatus(

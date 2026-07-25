@@ -4,8 +4,9 @@ import logging
 from typing import Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from src.api.routers.auth import get_current_user
 from src.api.schemas import ArticleFeedback, ArticleResponse, PaginatedResponse
 from src.api.state import _fetch_linked_document
 from src.db.models import Article
@@ -51,6 +52,7 @@ async def list_articles(
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     digested: Optional[bool] = Query(None, description="Filter by digested status"),
+    _=Depends(get_current_user),
 ):
     """List articles with optional filters and pagination."""
     if category:
@@ -87,7 +89,7 @@ async def list_articles(
 
 
 @router.get("/{article_id}", response_model=ArticleResponse)
-async def get_article(article_id: str):
+async def get_article(article_id: str, _=Depends(get_current_user)):
     """Get a single article by ID."""
     article = await Article.get(article_id)
     if not article:
@@ -96,7 +98,9 @@ async def get_article(article_id: str):
 
 
 @router.post("/{article_id}/feedback", response_model=ArticleResponse)
-async def record_article_feedback(article_id: str, feedback: ArticleFeedback):
+async def record_article_feedback(
+    article_id: str, feedback: ArticleFeedback, _=Depends(get_current_user)
+):
     """Record a development-mode aggregate preference signal for an article."""
     article = await Article.get(article_id)
     if not article:

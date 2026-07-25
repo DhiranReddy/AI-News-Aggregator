@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
 from src.api.schemas import UserResponse
+from src.config import config
 from src.db.models import User
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,8 @@ MAX_FAILED_LOGIN_ATTEMPTS = 5
 LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
 # Bearer tokens stop working after this long; the user has to log in again.
 TOKEN_LIFETIME = timedelta(days=30)
+PASSWORD_HASH_ITERATIONS = 600_000
+LEGACY_PASSWORD_HASH_ITERATIONS = 100_000
 
 
 def utcnow() -> datetime:
@@ -33,7 +36,7 @@ def utcnow() -> datetime:
 
 class RegisterRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=6, max_length=256)
+    password: str = Field(min_length=12, max_length=256)
     name: str = Field(default="", max_length=100)
 
     @field_validator("email")
@@ -81,24 +84,47 @@ class AuthDependency:
 get_current_user = AuthDependency()
 
 
+async def get_current_admin(user: User = Depends(get_current_user)) -> User:
+    """Require an explicitly configured administrator for operational routes.
+
+    Failing closed when ``ADMIN_EMAILS`` is empty prevents a public deployment
+    from accidentally granting source and pipeline control to every account.
+    """
+    if user.email.lower() not in config.app.admin_emails:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Administrator access required"
+        )
+    return user
+
+
 def _generate_token() -> str:
     return "antok_" + secrets.token_hex(32)
 
 
 def _hash_password(password: str) -> str:
-    """Hash a password using PBKDF2-SHA256 with a random salt."""
+    """Hash a password using a versioned PBKDF2-SHA256 record."""
     salt = os.urandom(16)
-    key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
-    return base64.b64encode(salt + key).decode("ascii")
+    key = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, PASSWORD_HASH_ITERATIONS
+    )
+    encoded = base64.b64encode(salt + key).decode("ascii")
+    return f"pbkdf2_sha256${PASSWORD_HASH_ITERATIONS}${encoded}"
 
 
 def _verify_password(password: str, stored: str) -> bool:
-    """Verify a password against a PBKDF2 hash."""
+    """Verify a versioned hash, retaining support for legacy records."""
     try:
-        raw = base64.b64decode(stored.encode("ascii"))
+        if stored.startswith("pbkdf2_sha256$"):
+            _, raw_iterations, encoded = stored.split("$", maxsplit=2)
+            iterations = int(raw_iterations)
+        else:
+            # Records created before the versioned format used 100,000 rounds.
+            encoded = stored
+            iterations = LEGACY_PASSWORD_HASH_ITERATIONS
+        raw = base64.b64decode(encoded.encode("ascii"))
         salt = raw[:16]
         key = raw[16:]
-        new_key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100000)
+        new_key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
         return hmac.compare_digest(key, new_key)
     except Exception:
         return False
@@ -113,10 +139,10 @@ async def register(req: RegisterRequest) -> UserResponse:
     existing = await User.find_one({"email": req.email.lower().strip()})
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
-    if len(req.password) < 6:
+    if len(req.password) < 12:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Password too short (min 6 chars)",
+            detail="Password too short (min 12 chars)",
         )
 
     user = User(

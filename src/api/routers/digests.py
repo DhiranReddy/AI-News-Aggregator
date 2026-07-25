@@ -4,8 +4,9 @@ import logging
 from typing import Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from src.api.routers.auth import get_current_user
 from src.api.schemas import DigestResponse
 from src.api.state import _fetch_linked_document
 from src.db.models import Article, Digest, DigestArticle, User
@@ -54,34 +55,28 @@ async def _build_digest_response(digest) -> DigestResponse:
     )
 
 
-async def _optional_user_id(authorization: str = Header("")) -> str | None:
-    if not authorization.startswith("Bearer "):
-        return None
-    token = authorization.removeprefix("Bearer ").strip()
-    if not token:
-        return None
-    user = await User.find_one({"api_token": token})
-    return str(user.id) if user else None
-
-
 @router.get("", response_model=list[DigestResponse])
 async def list_digests(
     limit: int = Query(10, ge=1, le=50),
-    authorization: str = Header(""),
+    user: User = Depends(get_current_user),
 ):
     """List recent digests."""
     repo = DigestRepository()
     digests = await repo.get_recent_digests(
         limit=limit,
-        user_id=await _optional_user_id(authorization),
+        user_id=str(user.id),
     )
     return [await _build_digest_response(d) for d in digests]
 
 
 @router.get("/{digest_id}", response_model=DigestResponse)
-async def get_digest(digest_id: str):
+async def get_digest(digest_id: str, user: User = Depends(get_current_user)):
     """Get a single digest by ID."""
     digest = await Digest.get(digest_id)
     if not digest:
+        raise HTTPException(status_code=404, detail="Digest not found")
+    if digest.user_id not in {None, str(user.id)}:
+        # Return 404 rather than 403 so this endpoint cannot reveal another
+        # user's digest IDs.
         raise HTTPException(status_code=404, detail="Digest not found")
     return await _build_digest_response(digest)
