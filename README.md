@@ -342,14 +342,14 @@ npm run preview    # serve the production build locally
 
 ## Docker Deployment
 
-`docker-compose.yml` runs four services: `mongo` (a persistent, internal-only MongoDB), `app` (the API, internal-only), `scheduler` (runs the pipeline on a timer), and `frontend` (nginx serving the built SPA and reverse-proxying `/api/` to `app`). Only the `frontend` service publishes a port.
+`docker-compose.yml` runs three services: `app` (the API, internal-only), `scheduler` (runs the pipeline on a timer), and `frontend` (nginx serving the built SPA and reverse-proxying `/api/` to `app`). Only the `frontend` service publishes a port. The database is an external managed MongoDB (e.g. MongoDB Atlas) reached over the network via `DATABASE_URL` — there is no MongoDB container.
 
 ```bash
-cp .env.example .env   # set strong Mongo credentials, ADMIN_EMAILS, and provider credentials
+cp .env.example .env   # set DATABASE_URL, ADMIN_EMAILS, CORS_ORIGINS, and provider credentials
 docker compose up --build -d
 ```
 
-The app is then reachable at `http://localhost/` (nginx on port 80). Put it behind a TLS-terminating reverse proxy/load balancer before exposing it to the internet. `sources.yaml` and `blocked_keywords.txt` are bind-mounted into `app`/`scheduler` so you can edit them without rebuilding the image. Mongo data is stored in the named `mongo_data` volume; configure and test off-host backups before launch.
+The app is then reachable at `http://localhost/` (nginx on port 80). Put it behind a TLS-terminating reverse proxy/load balancer before exposing it to the internet. `sources.yaml` and `blocked_keywords.txt` are bind-mounted into `app`/`scheduler` so you can edit them without rebuilding the image. Data lives in your managed MongoDB; configure and test its backups before launch.
 
 Operational routes for sources, pipeline runs, source health, and global notifier configuration require an account whose email appears in `ADMIN_EMAILS`. This setting intentionally fails closed when no administrator is configured.
 
