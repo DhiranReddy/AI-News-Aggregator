@@ -2,7 +2,7 @@
 
 import logging
 
-from src.db.models import UserNotifierConfig
+from src.db.models import User, UserNotifierConfig
 from src.notifiers.base import BaseNotifier
 from src.notifiers.discord_notifier import DiscordNotifier
 from src.notifiers.email_notifier import EmailNotifier
@@ -37,6 +37,16 @@ async def get_user_configured_notifiers(user_id: str) -> list[BaseNotifier]:
                 bot_token=_string_or_none(data.get("bot_token")),
                 chat_ids=_string_list(data.get("chat_ids")),
             )
+        elif saved.channel == "email":
+            # SMTP credentials are global (one app-owned sending account); only
+            # the recipient is per-user. Fall back to the account email when the
+            # user didn't set an explicit "send to" address.
+            recipients = _string_list(data.get("to_email"))
+            if not recipients:
+                account = await User.get(user_id)
+                if account and account.email:
+                    recipients = [account.email]
+            notifier = EmailNotifier(to_emails=recipients)
         elif saved.channel == "slack":
             notifier = SlackNotifier(webhook_url=_string_or_none(data.get("webhook_url")))
         elif saved.channel == "discord":

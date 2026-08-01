@@ -1,4 +1,4 @@
-"""Per-user notifier configuration endpoints (Telegram, Slack, Discord)."""
+"""Per-user notifier configuration endpoints (Telegram, Slack, Discord, Email)."""
 
 import logging
 
@@ -231,6 +231,41 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
                     await assert_public_http_url(webhook_url)
                     resp = await client.post(webhook_url, json=payload)
                     resp.raise_for_status()
+
+        elif channel == "email":
+            from src.notifiers.email_notifier import EmailNotifier
+
+            # SMTP account is global; the recipient is per-user (defaulting to
+            # the account email when no explicit "send to" address is saved).
+            recipients = [
+                addr.strip()
+                for addr in str(config.config_data.get("to_email", "")).split(",")
+                if addr.strip()
+            ]
+            if not recipients and user.email:
+                recipients = [user.email]
+            if not recipients:
+                raise HTTPException(status_code=400, detail="No recipient email address set")
+
+            notifier = EmailNotifier(to_emails=recipients)
+            if not notifier.is_configured():
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "Server email (SMTP) is not configured; ask the administrator "
+                        "to set SMTP credentials before sending email digests."
+                    ),
+                )
+            ok, error = await notifier.send_digest(
+                {
+                    "title": "🧪 Test — Vector Daily",
+                    "category": "Test",
+                    "summary": "Your email notifier is working correctly.",
+                    "articles": [],
+                }
+            )
+            if not ok:
+                raise HTTPException(status_code=400, detail=f"Email error: {error}")
 
         else:
             raise HTTPException(status_code=400, detail=f"Unknown channel: {channel}")

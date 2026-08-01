@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { formatRelativeTime } from "../format";
 import type { NotificationAttempt, NotifierConfig, NotifierStatus } from "../types";
 
@@ -44,9 +45,20 @@ const CHANNELS: ChannelInfo[] = [
       { name: "webhook_urls", label: "Webhook URL(s) (comma-separated)", type: "password", placeholder: "https://discord.com/api/webhooks/...", help: "Create webhooks in Server Settings → Integrations. Add multiple channels with commas." },
     ],
   },
+  {
+    key: "email",
+    label: "Email",
+    icon: "📧",
+    description: "Receive your digest as a rich HTML email from the Vector Daily mailer.",
+    howItHelps: "Each finished digest lands in your inbox with summaries, images, and source links.",
+    fields: [
+      { name: "to_email", label: "Send digests to", type: "email", placeholder: "you@example.com", help: "Defaults to your account email. Separate multiple addresses with commas." },
+    ],
+  },
 ];
 
 export default function Notifiers() {
+  const { user } = useAuth();
   const [configs, setConfigs] = useState<NotifierConfig[]>([]);
   const [globalNotifiers, setGlobalNotifiers] = useState<NotifierStatus[]>([]);
   const [loading, setLoading] = useState(true);
@@ -230,7 +242,10 @@ export default function Notifiers() {
                 {isExpanded && (
                   <NotifierForm
                     channel={ch}
-                    initialData={cfg?.config_data as Record<string, unknown> || {}}
+                    initialData={
+                      (cfg?.config_data as Record<string, unknown>) ||
+                      (ch.key === "email" && user?.email ? { to_email: user.email } : {})
+                    }
                     onSave={(data) => saveConfig(ch.key, data)}
                     onCancel={() => toggleExpand(ch.key)}
                   />

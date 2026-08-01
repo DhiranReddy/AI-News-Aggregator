@@ -15,7 +15,17 @@ logger = logging.getLogger(__name__)
 
 
 class EmailNotifier(BaseNotifier):
-    """Send digest emails via SMTP."""
+    """Send digest emails via SMTP.
+
+    SMTP credentials (host/port/user/password/from) always come from the
+    global app configuration — there is a single app-owned sending account.
+    Only the *recipient* is per-user: pass ``to_emails`` to deliver to a
+    specific user's address; when omitted it falls back to the global
+    ``TO_EMAILS`` recipient list from the environment.
+    """
+
+    def __init__(self, to_emails: Optional[list[str]] = None):
+        self.to_emails = to_emails if to_emails else config.email.to_emails
 
     def is_configured(self) -> bool:
         return all(
@@ -24,7 +34,7 @@ class EmailNotifier(BaseNotifier):
                 config.email.smtp_user,
                 config.email.smtp_password,
                 config.email.from_email,
-                config.email.to_emails,
+                self.to_emails,
             ]
         )
 
@@ -38,7 +48,7 @@ class EmailNotifier(BaseNotifier):
             html_content = self._build_html(digest_data)
             message = MIMEMultipart("alternative")
             message["From"] = config.email.from_email or ""
-            message["To"] = ", ".join(config.email.to_emails)
+            message["To"] = ", ".join(self.to_emails)
             message["Subject"] = digest_data.get("title", "Your AI News Digest")
 
             message.attach(MIMEText(html_content, "html"))

@@ -277,7 +277,7 @@ class NotifierConfigResponse(BaseModel):
 
     id: Optional[str] = None
     user_id: str
-    channel: str  # telegram, slack, discord
+    channel: str  # telegram, slack, discord, email
     config_data: dict
     enabled: bool
     created_at: Optional[str] = None
@@ -287,6 +287,6 @@ class NotifierConfigResponse(BaseModel):
 class NotifierConfigCreate(BaseModel):
     """Create or update a notifier configuration."""
 
-    channel: Literal["telegram", "slack", "discord"]
+    channel: Literal["telegram", "slack", "discord", "email"]
     config_data: dict
     enabled: bool = True

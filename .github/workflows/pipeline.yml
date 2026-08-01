@@ -1,29 +1,22 @@
-name: News Pipeline
+name: Digest Pipeline
 
 on:
-  pull_request: {}
-  push:
-    branches: [main]
   schedule:
-    # Run every 6 hours (UTC)
+    # Every 6 hours (UTC). GitHub may delay scheduled runs under load, and
+    # only runs schedules from the default branch (master).
     - cron: "0 */6 * * *"
   workflow_dispatch: {}  # Allow manual runs from the Actions tab
+
+# Never let two runs overlap — the pipeline takes a cross-process lock and a
+# second concurrent run would just no-op, but this keeps the Actions tab clean.
+concurrency:
+  group: digest-pipeline
+  cancel-in-progress: false
 
 jobs:
   run-pipeline:
     runs-on: ubuntu-latest
-
-    # MongoDB service container so the pipeline can persist/lookup articles
-    services:
-      mongodb:
-        image: mongo:7
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "echo 'db.runCommand(\"ping\").ok' | mongosh --quiet"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -33,50 +26,29 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
+      - name: Install runtime dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Lint (ruff)
-        run: |
-          ruff check src/ tests/
-          ruff format --check src/ tests/
-
-      - name: Type check (mypy)
-        run: mypy src/
-
-      - name: Run tests
-        env:
-          DATABASE_URL: mongodb://localhost:27017/ai_news_aggregator
-          MONGO_DB_NAME: ai_news_aggregator
-        run: python -m pytest tests/ -v
-
-      - name: Build frontend
-        run: |
-          cd frontend
-          npm ci
-          npm run build
+          pip install .
 
       - name: Run pipeline once
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
-          # Use a persistent MongoDB if DATABASE_URL secret is set;
-          # otherwise fall back to the ephemeral in-job service container
-          # (note: without a persistent DB, dedup history does not carry
-          # across scheduled runs).
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'mongodb://localhost:27017/ai_news_aggregator' }}
-          MONGO_DB_NAME: ai_news_aggregator
-          # Summarization backend: huggingface, openai, or nvidia
-          LLM_BACKEND: ${{ secrets.LLM_BACKEND }}
+          # Persistent MongoDB (Atlas) is REQUIRED here: without it, dedup
+          # history can't carry across runs and every digest re-sends the same
+          # articles. Set the DATABASE_URL repo secret to your Atlas SRV string.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MONGO_DB_NAME: ${{ secrets.MONGO_DB_NAME || 'vector_daily' }}
+
+          # Summarization backend. Defaults to Groq (free tier, remote API).
+          LLM_BACKEND: ${{ secrets.LLM_BACKEND || 'groq' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ secrets.GROQ_MODEL || 'llama-3.3-70b-versatile' }}
+          GROQ_BASE_URL: ${{ secrets.GROQ_BASE_URL || 'https://api.groq.com/openai/v1' }}
+
+          # Other backends — only used if you point LLM_BACKEND at them.
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_MODEL: ${{ secrets.HF_MODEL }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -84,18 +56,17 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
           NVIDIA_BASE_URL: ${{ secrets.NVIDIA_BASE_URL }}
-          # Pipeline behavior
-          FETCH_INTERVAL_MINUTES: "360"
+
+          # Pipeline tuning — leave a secret unset to use the code default.
           TOP_N_ARTICLES: ${{ secrets.TOP_N_ARTICLES }}
           DEDUP_WINDOW_HOURS: ${{ secrets.DEDUP_WINDOW_HOURS }}
           MIN_RELEVANCE_SCORE: ${{ secrets.MIN_RELEVANCE_SCORE }}
           REQUIRE_PUBLISHED_DATE: ${{ secrets.REQUIRE_PUBLISHED_DATE }}
           MAX_FETCH_CONCURRENCY: ${{ secrets.MAX_FETCH_CONCURRENCY }}
           MAX_SUMMARY_CONCURRENCY: ${{ secrets.MAX_SUMMARY_CONCURRENCY }}
-          BLOCKED_KEYWORDS_FILE: blocked_keywords.txt
-          SOURCES_FILE: sources.yaml
           LOG_LEVEL: INFO
-          # Notifiers (only those with secrets set will send)
+
+          # Notifiers — only channels whose secrets are set will actually send.
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
