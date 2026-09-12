@@ -154,8 +154,8 @@ export default function Library() {
         style={{
           marginBottom: 18,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
-          borderColor: "rgba(125,211,252,0.3)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(238,233,225,0.96))",
+          borderColor: "rgba(23,37,52,0.45)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -172,7 +172,7 @@ export default function Library() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {libraryInsights.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
+            <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
               <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
               <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -186,8 +186,8 @@ export default function Library() {
         style={{
           marginBottom: 18,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
-          borderColor: "rgba(214,255,63,0.22)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(236,231,223,0.96))",
+          borderColor: "rgba(23,37,52,0.45)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -203,7 +203,7 @@ export default function Library() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, marginTop: 16 }}>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 16 }}>
+          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 16 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Best match</div>
             {readingSpotlight.lead ? (
               <>
@@ -219,7 +219,7 @@ export default function Library() {
             )}
           </div>
 
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 16 }}>
+          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 16 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Next in line</div>
             <ul style={{ margin: "10px 0 0", paddingLeft: 18, color: "#e2e8f0", display: "grid", gap: 10 }}>
               {readingSpotlight.nextReads.length > 0 ? (
@@ -287,7 +287,7 @@ export default function Library() {
                   style={{
                     display: "inline-flex",
                     borderRadius: 999,
-                    background: (article.feedback_score ?? 0) >= 1 ? "rgba(214,255,63,0.15)" : (article.feedback_score ?? 0) <= -1 ? "rgba(255,108,53,0.12)" : "rgba(148,163,184,0.12)",
+                    background: (article.feedback_score ?? 0) >= 1 ? "rgba(223,233,191,0.18)" : (article.feedback_score ?? 0) <= -1 ? "rgba(255,108,53,0.12)" : "rgba(23,37,52,0.08)",
                     color: "#e2e8f0",
                     padding: "4px 8px",
                     fontSize: 10,

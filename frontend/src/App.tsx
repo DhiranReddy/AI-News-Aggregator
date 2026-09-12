@@ -95,8 +95,8 @@ export default function App() {
           style={{
             marginBottom: 18,
             padding: 18,
-            background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.1))",
-            borderColor: "rgba(125,211,252,0.28)",
+            background: "linear-gradient(135deg, rgba(245,242,236,0.98), rgba(234,230,222,0.96))",
+            borderColor: "rgba(23,37,52,0.5)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -111,7 +111,7 @@ export default function App() {
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
             {briefingPulse.map((item) => (
-              <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
+              <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
                 <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{item.value}</div>
                 <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -125,8 +125,8 @@ export default function App() {
           style={{
             marginBottom: 18,
             padding: 18,
-            background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.08))",
-            borderColor: "rgba(214,255,63,0.22)",
+            background: "linear-gradient(135deg, rgba(247,244,238,0.98), rgba(236,232,223,0.96))",
+            borderColor: "rgba(23,37,52,0.45)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -154,7 +154,7 @@ export default function App() {
                 text: "Every screen is designed to help someone understand the story, the risk, and the action.",
               },
             ].map((item) => (
-              <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
+              <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
                 <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
               </div>

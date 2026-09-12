@@ -137,8 +137,8 @@ export default function Pipeline() {
         style={{
           marginBottom: 28,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
-          borderColor: "rgba(125,211,252,0.25)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
+          borderColor: "rgba(23,37,52,0.35)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -155,7 +155,7 @@ export default function Pipeline() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {engineSummary.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
+            <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
               <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>

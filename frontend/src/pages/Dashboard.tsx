@@ -362,8 +362,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          borderColor: "rgba(214,255,63,0.32)",
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.08))",
+          borderColor: "rgba(23,37,52,0.42)",
+          background: "linear-gradient(135deg, rgba(245,242,236,0.98), rgba(233,228,220,0.96))",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -388,7 +388,7 @@ export default function Dashboard() {
               onClick={() => setBriefMode(mode.key)}
               style={{
                 border: briefMode === mode.key ? `1px solid ${mode.accent}` : "1px solid rgba(148,163,184,0.25)",
-                background: briefMode === mode.key ? "rgba(214,255,63,0.12)" : "rgba(8,19,30,0.78)",
+                background: briefMode === mode.key ? "rgba(230,91,49,0.1)" : "rgba(255,255,255,0.2)",
                 color: "#e2e8f0",
                 borderRadius: 999,
                 padding: "8px 12px",
@@ -453,15 +453,15 @@ export default function Dashboard() {
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 14 }}>
-          <div className="card" style={{ padding: 14, background: "rgba(15, 23, 42, 0.56)" }}>
+          <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Mode</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{modeMeta.label}</div>
           </div>
-          <div className="card" style={{ padding: 14, background: "rgba(15, 23, 42, 0.56)" }}>
+          <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Focus</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{activeInterests.length} active interests</div>
           </div>
-          <div className="card" style={{ padding: 14, background: "rgba(15, 23, 42, 0.56)" }}>
+          <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Signal</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{health?.sources_count ?? 0} live sources</div>
           </div>
@@ -473,8 +473,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
-          borderColor: "rgba(125,211,252,0.3)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
+          borderColor: "rgba(23,37,52,0.45)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -491,7 +491,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {briefingNarrative.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
+            <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
               <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
             </div>
@@ -504,8 +504,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          borderColor: "rgba(125,211,252,0.3)",
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.09))",
+          borderColor: "rgba(23,37,52,0.45)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -530,7 +530,7 @@ export default function Dashboard() {
               onClick={() => setSchedule(entry.key)}
               style={{
                 border: schedule === entry.key ? `1px solid ${entry.accent}` : "1px solid rgba(148,163,184,0.25)",
-                background: schedule === entry.key ? "rgba(125,211,252,0.18)" : "rgba(8,19,30,0.78)",
+                background: schedule === entry.key ? "rgba(230,91,49,0.08)" : "rgba(255,255,255,0.2)",
                 color: "#e2e8f0",
                 borderRadius: 999,
                 padding: "8px 12px",
@@ -562,8 +562,8 @@ export default function Dashboard() {
             <div
               key={story.title}
               style={{
-                border: "1px solid rgba(148,163,184,0.2)",
-                background: index === 0 ? "rgba(214,255,63,0.08)" : "rgba(8,19,30,0.8)",
+                border: "1px solid rgba(23,37,52,0.15)",
+                background: index === 0 ? "rgba(223,233,191,0.14)" : "rgba(255,255,255,0.22)",
                 borderRadius: 16,
                 padding: 14,
               }}
@@ -583,7 +583,7 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -599,7 +599,7 @@ export default function Dashboard() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(23,37,52,0.15)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#94a3b8" }}>Time zone</div>
             <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
               {TIMEZONES.map((entry) => (
@@ -609,7 +609,7 @@ export default function Dashboard() {
                   onClick={() => setTimezone(entry.key)}
                   style={{
                     border: timezone === entry.key ? "1px solid #7dd3fc" : "1px solid rgba(148,163,184,0.25)",
-                    background: timezone === entry.key ? "rgba(125,211,252,0.18)" : "rgba(8,19,30,0.78)",
+                    background: timezone === entry.key ? "rgba(230,91,49,0.08)" : "rgba(255,255,255,0.2)",
                     color: "#e2e8f0",
                     borderRadius: 999,
                     padding: "7px 10px",
@@ -623,7 +623,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(23,37,52,0.15)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#94a3b8" }}>Quick summary</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>{scheduleMeta.label}</div>
             <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5 }}>
@@ -638,8 +638,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
-          borderColor: "rgba(125,211,252,0.3)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
+          borderColor: "rgba(23,37,52,0.45)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -656,14 +656,14 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {signalPulse.map((metric) => (
-            <div key={metric.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
+            <div key={metric.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>
                   {metric.label}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: metric.accent }}>{metric.value.toFixed(0)}%</div>
               </div>
-              <div style={{ height: 10, borderRadius: 999, background: "rgba(148,163,184,0.12)", overflow: "hidden", marginTop: 12 }}>
+              <div style={{ height: 10, borderRadius: 999, background: "rgba(23,37,52,0.08)", overflow: "hidden", marginTop: 12 }}>
                 <div
                   style={{
                     width: `${metric.value}%`,
@@ -702,19 +702,19 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {trendSignals.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
+            <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#f8fafc" }}>{item.signal}</div>
               </div>
               <div style={{ fontSize: 25, fontWeight: 800, marginTop: 10 }}>{item.intensity.toFixed(0)}%</div>
-              <div style={{ height: 9, borderRadius: 999, background: "rgba(148,163,184,0.12)", overflow: "hidden", marginTop: 12 }}>
+              <div style={{ height: 9, borderRadius: 999, background: "rgba(23,37,52,0.08)", overflow: "hidden", marginTop: 12 }}>
                 <div
                   style={{
                     width: `${item.intensity}%`,
                     height: "100%",
                     borderRadius: 999,
-                    background: "linear-gradient(90deg, rgba(214,255,63,0.95), rgba(125,211,252,0.9), rgba(214,255,63,0.8))",
+                    background: "linear-gradient(90deg, rgba(223,233,191,0.95), rgba(125,211,252,0.9), rgba(223,233,191,0.82))",
                   }}
                 />
               </div>
@@ -729,8 +729,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
-          borderColor: "rgba(125,211,252,0.25)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
+          borderColor: "rgba(23,37,52,0.35)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -747,7 +747,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {briefDelta.map((metric) => (
-            <div key={metric.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
+            <div key={metric.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{metric.label}</div>
               <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: metric.accent }}>{metric.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{metric.detail}</p>
@@ -761,7 +761,7 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
           borderColor: "rgba(214,255,63,0.22)",
         }}
       >
@@ -779,7 +779,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {executiveSnapshot.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
+            <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
               <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -793,8 +793,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
-          borderColor: "rgba(125,211,252,0.25)",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
+          borderColor: "rgba(23,37,52,0.35)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -811,7 +811,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
           {weeklyHighlights.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
+            <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
               <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -825,7 +825,7 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
           borderColor: "rgba(214,255,63,0.22)",
         }}
       >
@@ -843,7 +843,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {decisionBoard.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
+            <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
               <div style={{ fontSize: 20, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -857,7 +857,7 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
           borderColor: "rgba(214,255,63,0.22)",
         }}
       >
@@ -872,19 +872,19 @@ export default function Dashboard() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>1 · Confirm the top cluster</div>
             <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
               Keep {trendSignals[0]?.label || "your strongest topic"} visible in the brief so the signal is not diluted by less relevant updates.
             </p>
           </div>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>2 · Tune your next scan</div>
             <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
               Use a tighter {modeMeta.label.toLowerCase()} mode to make the next digest more decisive and less noisy.
             </p>
           </div>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>3 · Keep the watchlist fresh</div>
             <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
               Refresh your interests so the digest keeps reflecting what matters most instead of stale context.
