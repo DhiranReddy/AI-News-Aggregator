@@ -9,15 +9,15 @@ type ScheduleKey = "morning" | "midday" | "evening";
 type TimezoneKey = "UTC-08" | "UTC-05" | "UTC+00" | "UTC+01" | "UTC+05:30" | "UTC+09";
 
 const BRIEF_MODES: Array<{ key: BriefModeKey; label: string; summary: string; accent: string }> = [
-  { key: "high-signal", label: "High signal", summary: "Fast read, top stories only.", accent: "#9ae6b4" },
+  { key: "high-signal", label: "High signal", summary: "Fast read, top stories only.", accent: "#d6ff3f" },
   { key: "balanced", label: "Balanced", summary: "The day’s best mix of headline and context.", accent: "#7dd3fc" },
-  { key: "deep-dive", label: "Deep dive", summary: "More context, fewer but richer stories.", accent: "#c4b5fd" },
+  { key: "deep-dive", label: "Deep dive", summary: "More context, fewer but richer stories.", accent: "#7dd3fc" },
 ];
 
 const BRIEF_SCHEDULES: Array<{ key: ScheduleKey; label: string; time: string; summary: string; accent: string }> = [
   { key: "morning", label: "Morning brief", time: "7:30 AM", summary: "Before the day starts, with the most important moves highlighted.", accent: "#d6ff3f" },
   { key: "midday", label: "Midday brief", time: "12:30 PM", summary: "A quick reset for the lunch-hour fast scan.", accent: "#7dd3fc" },
-  { key: "evening", label: "Evening brief", time: "6:45 PM", summary: "A calmer recap of what changed while you were away.", accent: "#c4b5fd" },
+  { key: "evening", label: "Evening brief", time: "6:45 PM", summary: "A calmer recap of what changed while you were away.", accent: "#7dd3fc" },
 ];
 
 const TIMEZONES: Array<{ key: TimezoneKey; label: string; offset: string }> = [
@@ -195,7 +195,7 @@ export default function Dashboard() {
       label: "Momentum",
       value: Math.min(98, 28 + totalDigests * 14 + (latestRun ? 8 : 0)),
       summary: totalDigests > 0 ? `${totalDigests} digests generated` : "Awaiting your first scan",
-      accent: "#c4b5fd",
+      accent: "#7dd3fc",
     },
     {
       label: "Timing",
@@ -253,7 +253,7 @@ export default function Dashboard() {
       label: "Watchlist",
       value: `${Math.min(8, Math.max(1, activeInterests.length || 1))} key themes`,
       detail: activeInterests.length > 0 ? "topics currently driving the brief" : "Add interests to sharpen the briefing",
-      accent: "#c4b5fd",
+      accent: "#7dd3fc",
     },
   ];
 
@@ -268,7 +268,7 @@ export default function Dashboard() {
       label: "Highest risk",
       value: activeInterests[0]?.name || "Policy shifts",
       detail: "The area most likely to reshape the current signal landscape.",
-      accent: "#fbbf24",
+      accent: "#d6ff3f",
     },
     {
       label: "Decision lens",
@@ -362,8 +362,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          borderColor: modeMeta.accent,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.7), rgba(15,118,110,0.12))",
+          borderColor: "rgba(214,255,63,0.32)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.08))",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -388,7 +388,7 @@ export default function Dashboard() {
               onClick={() => setBriefMode(mode.key)}
               style={{
                 border: briefMode === mode.key ? `1px solid ${mode.accent}` : "1px solid rgba(148,163,184,0.25)",
-                background: briefMode === mode.key ? "rgba(15,118,110,0.18)" : "rgba(15,23,42,0.5)",
+                background: briefMode === mode.key ? "rgba(214,255,63,0.12)" : "rgba(15,23,42,0.5)",
                 color: "#e2e8f0",
                 borderRadius: 999,
                 padding: "8px 12px",
@@ -473,8 +473,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(59,130,246,0.08))",
-          borderColor: "rgba(125,211,252,0.45)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
+          borderColor: "rgba(125,211,252,0.3)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -504,8 +504,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          borderColor: scheduleMeta.accent,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.7), rgba(59,130,246,0.1))",
+          borderColor: "rgba(125,211,252,0.3)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.09))",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -530,7 +530,7 @@ export default function Dashboard() {
               onClick={() => setSchedule(entry.key)}
               style={{
                 border: schedule === entry.key ? `1px solid ${entry.accent}` : "1px solid rgba(148,163,184,0.25)",
-                background: schedule === entry.key ? "rgba(59,130,246,0.18)" : "rgba(15,23,42,0.5)",
+                background: schedule === entry.key ? "rgba(125,211,252,0.18)" : "rgba(15,23,42,0.5)",
                 color: "#e2e8f0",
                 borderRadius: 999,
                 padding: "8px 12px",
@@ -583,7 +583,7 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.7), rgba(34,197,94,0.08))",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -608,8 +608,8 @@ export default function Dashboard() {
                   type="button"
                   onClick={() => setTimezone(entry.key)}
                   style={{
-                    border: timezone === entry.key ? "1px solid #86efac" : "1px solid rgba(148,163,184,0.25)",
-                    background: timezone === entry.key ? "rgba(34,197,94,0.14)" : "rgba(15,23,42,0.5)",
+                    border: timezone === entry.key ? "1px solid #7dd3fc" : "1px solid rgba(148,163,184,0.25)",
+                    background: timezone === entry.key ? "rgba(125,211,252,0.18)" : "rgba(15,23,42,0.5)",
                     color: "#e2e8f0",
                     borderRadius: 999,
                     padding: "7px 10px",
@@ -638,8 +638,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(168,85,247,0.08))",
-          borderColor: "rgba(196,181,253,0.5)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
+          borderColor: "rgba(125,211,252,0.3)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -714,7 +714,7 @@ export default function Dashboard() {
                     width: `${item.intensity}%`,
                     height: "100%",
                     borderRadius: 999,
-                    background: "linear-gradient(90deg, rgba(248,113,113,0.9), rgba(251,191,36,0.8), rgba(186,230,253,0.9))",
+                    background: "linear-gradient(90deg, rgba(214,255,63,0.95), rgba(125,211,252,0.9), rgba(214,255,63,0.8))",
                   }}
                 />
               </div>
@@ -729,8 +729,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(34,197,94,0.08))",
-          borderColor: "rgba(134,239,172,0.45)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
+          borderColor: "rgba(125,211,252,0.25)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -761,8 +761,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(14,165,233,0.08))",
-          borderColor: "rgba(125,211,252,0.45)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          borderColor: "rgba(214,255,63,0.22)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -793,8 +793,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(251,191,36,0.08))",
-          borderColor: "rgba(251,191,36,0.45)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
+          borderColor: "rgba(125,211,252,0.25)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -825,8 +825,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(16,185,129,0.08))",
-          borderColor: "rgba(110,231,183,0.4)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          borderColor: "rgba(214,255,63,0.22)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -857,8 +857,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(14,165,233,0.08))",
-          borderColor: "rgba(125,211,252,0.4)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          borderColor: "rgba(214,255,63,0.22)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>

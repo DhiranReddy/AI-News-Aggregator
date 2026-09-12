@@ -70,7 +70,7 @@ export default function Pipeline() {
       label: "Digest yield",
       value: String(recentRun?.digests_created || 0),
       detail: recentRun ? "Briefs generated from the latest fetch" : "No digests generated yet",
-      accent: "#c4b5fd",
+      accent: "#7dd3fc",
     },
   ];
 
@@ -137,8 +137,8 @@ export default function Pipeline() {
         style={{
           marginBottom: 28,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(16,185,129,0.08))",
-          borderColor: "rgba(110,231,183,0.45)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
+          borderColor: "rgba(125,211,252,0.25)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>

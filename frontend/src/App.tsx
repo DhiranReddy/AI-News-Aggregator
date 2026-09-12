@@ -95,8 +95,8 @@ export default function App() {
           style={{
             marginBottom: 18,
             padding: 18,
-            background: "linear-gradient(135deg, rgba(15,23,42,0.82), rgba(59,130,246,0.08))",
-            borderColor: "rgba(125,211,252,0.42)",
+            background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.1))",
+            borderColor: "rgba(125,211,252,0.28)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -125,8 +125,8 @@ export default function App() {
           style={{
             marginBottom: 18,
             padding: 18,
-            background: "linear-gradient(135deg, rgba(15,23,42,0.76), rgba(168,85,247,0.08))",
-            borderColor: "rgba(196,181,253,0.38)",
+            background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.08))",
+            borderColor: "rgba(214,255,63,0.22)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>

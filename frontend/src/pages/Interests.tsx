@@ -72,7 +72,7 @@ export default function Interests() {
       label: "Priority lane",
       value: activeInterests[0] ? titleCase(activeInterests[0].name) : "Unassigned",
       detail: activeInterests[0] ? "highest-weight theme in the current brief" : "set a primary focus to sharpen curation",
-      accent: "#c4b5fd",
+      accent: "#7dd3fc",
     },
   ];
 
@@ -90,8 +90,8 @@ export default function Interests() {
         style={{
           marginBottom: 18,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(168,85,247,0.08))",
-          borderColor: "rgba(196,181,253,0.5)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(125,211,252,0.08))",
+          borderColor: "rgba(125,211,252,0.25)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -122,8 +122,8 @@ export default function Interests() {
         style={{
           marginBottom: 24,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(168,85,247,0.08))",
-          borderColor: "rgba(196,181,253,0.5)",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(214,255,63,0.06))",
+          borderColor: "rgba(214,255,63,0.22)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>

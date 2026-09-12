@@ -74,7 +74,7 @@ export default function Sources() {
       label: "Healthy coverage",
       value: `${healthyCount}`,
       detail: healthyCount > 0 ? "sources are delivering clean, fresh signals" : "no healthy feeds are active yet",
-      accent: "#86efac",
+      accent: "#d6ff3f",
     },
     {
       label: "Category spread",
@@ -167,14 +167,14 @@ export default function Sources() {
             return (
               <div key={source.id} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{source.name}</div>
-                <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "#86efac" }}>{trustScore}%</div>
+                <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{trustScore}%</div>
                 <div style={{ height: 9, borderRadius: 999, overflow: "hidden", background: "rgba(148,163,184,0.12)", marginTop: 12 }}>
                   <div
                     style={{
                       width: `${trustScore}%`,
                       height: "100%",
                       borderRadius: 999,
-                      background: "linear-gradient(90deg, #86efac, #7dd3fc)",
+                      background: "linear-gradient(90deg, #d6ff3f, #7dd3fc)",
                     }}
                   />
                 </div>
