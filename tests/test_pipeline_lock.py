@@ -7,9 +7,29 @@ guarded the API process against itself — two PipelineRun records were found
 trigger really can race.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from src.pipeline import _PipelineLock
+
+
+def test_lock_uses_motor_collection_accessor(monkeypatch):
+    """The lock should work with the Beanie collection API provided by this version."""
+
+    class FakeCollection:
+        def __init__(self):
+            self.database = {"pipeline_locks": SimpleNamespace()}
+
+    fake_collection = FakeCollection()
+    fake_database_collection = fake_collection.database["pipeline_locks"]
+    fake_getter = lambda: fake_collection
+
+    monkeypatch.setattr("src.pipeline.PipelineRun.get_pymongo_collection", None, raising=False)
+    monkeypatch.setattr("src.pipeline.PipelineRun.get_motor_collection", fake_getter)
+
+    lock = _PipelineLock()
+    assert lock._collection() is fake_database_collection
 
 
 @pytest.mark.asyncio

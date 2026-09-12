@@ -65,6 +65,30 @@ export default function Sources() {
   const healthyCount = sources.filter((s) => s.health_status === "healthy").length;
   const unhealthyCount = sources.filter((s) => s.health_status === "unhealthy").length;
   const totalArticles = sources.reduce((sum, s) => sum + (s.last_item_count || 0), 0);
+  const activeCategories = [...new Set(sources.flatMap((s) => s.categories || []))];
+  const topSources = [...sources]
+    .sort((a, b) => (Number(b.trust_weight || 0) + (b.last_item_count || 0) * 0.1) - (Number(a.trust_weight || 0) + (a.last_item_count || 0) * 0.1))
+    .slice(0, 3);
+  const coverageSnapshot = [
+    {
+      label: "Healthy coverage",
+      value: `${healthyCount}`,
+      detail: healthyCount > 0 ? "sources are delivering clean, fresh signals" : "no healthy feeds are active yet",
+      accent: "#86efac",
+    },
+    {
+      label: "Category spread",
+      value: `${activeCategories.length}`,
+      detail: activeCategories.length > 0 ? "active topic clusters in the brief" : "add categories to widen the briefing",
+      accent: "#7dd3fc",
+    },
+    {
+      label: "Article velocity",
+      value: `${totalArticles}`,
+      detail: totalArticles > 0 ? "new items available for the next scan" : "awaiting first source fetch",
+      accent: "#d6ff3f",
+    },
+  ];
 
   return (
     <div>
@@ -83,6 +107,85 @@ export default function Sources() {
           </button>
         </div>
       </div>
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 18,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(34,197,94,0.08))",
+          borderColor: "rgba(134,239,172,0.45)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              Coverage snapshot
+            </div>
+            <h3 style={{ margin: "6px 0 0" }}>A real-time read on source quality and breadth</h3>
+          </div>
+          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+            The brief only stays strong when the feeding stack remains healthy and diverse.
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
+          {coverageSnapshot.map((item) => (
+            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
+              <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 24,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(34,197,94,0.08))",
+          borderColor: "rgba(134,239,172,0.45)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              Source trust
+            </div>
+            <h3 style={{ margin: "6px 0 0" }}>Which sources are shaping the signal</h3>
+          </div>
+          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+            Signal quality is weighted by source freshness, health, and trust.
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
+          {topSources.map((source) => {
+            const trustScore = Math.min(99, Math.round(((source.trust_weight || 1) * 50) + ((source.health_status === "healthy" ? 25 : 0) + (source.last_item_count || 0) * 0.8)));
+            return (
+              <div key={source.id} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{source.name}</div>
+                <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "#86efac" }}>{trustScore}%</div>
+                <div style={{ height: 9, borderRadius: 999, overflow: "hidden", background: "rgba(148,163,184,0.12)", marginTop: 12 }}>
+                  <div
+                    style={{
+                      width: `${trustScore}%`,
+                      height: "100%",
+                      borderRadius: 999,
+                      background: "linear-gradient(90deg, #86efac, #7dd3fc)",
+                    }}
+                  />
+                </div>
+                <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>
+                  {source.source_type.toUpperCase()} · {source.health_status || "unknown"}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {error && <p className="muted">{error}</p>}
 

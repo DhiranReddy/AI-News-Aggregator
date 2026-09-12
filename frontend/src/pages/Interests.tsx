@@ -49,6 +49,33 @@ export default function Interests() {
     await load();
   }
 
+  const interestSignals = interests.map((interest, index) => ({
+    ...interest,
+    intensity: Math.min(100, 35 + (interest.keywords.length || 1) * 12 + (interest.enabled ? 18 : 0) + index * 3),
+    status: interest.enabled ? "Active" : "Paused",
+  }));
+  const activeInterests = interestSignals.filter((interest) => interest.enabled);
+  const strategySummary = [
+    {
+      label: "Active themes",
+      value: String(activeInterests.length),
+      detail: activeInterests.length > 0 ? "topics actively weighting the briefing" : "no themes are currently shaping the digest",
+      accent: "#d6ff3f",
+    },
+    {
+      label: "Coverage depth",
+      value: `${Math.min(99, activeInterests.reduce((sum, interest) => sum + interest.intensity, 0) / Math.max(1, activeInterests.length) || 0).toFixed(0)}%`,
+      detail: activeInterests.length > 0 ? "signal intensity across your current focus" : "build your interest stack to improve ranking",
+      accent: "#7dd3fc",
+    },
+    {
+      label: "Priority lane",
+      value: activeInterests[0] ? titleCase(activeInterests[0].name) : "Unassigned",
+      detail: activeInterests[0] ? "highest-weight theme in the current brief" : "set a primary focus to sharpen curation",
+      accent: "#c4b5fd",
+    },
+  ];
+
   return (
     <div>
       <div className="interests-header">
@@ -57,6 +84,85 @@ export default function Interests() {
           {showForm ? "Cancel" : "+ Add interest"}
         </button>
       </div>
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 18,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(168,85,247,0.08))",
+          borderColor: "rgba(196,181,253,0.5)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              Interest signal
+            </div>
+            <h3 style={{ margin: "6px 0 0" }}>How your themes are shaping the brief</h3>
+          </div>
+          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+            Stronger interests produce higher-priority signal in your feed.
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
+          {strategySummary.map((item) => (
+            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
+              <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 24,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(168,85,247,0.08))",
+          borderColor: "rgba(196,181,253,0.5)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              Theme strength
+            </div>
+            <h3 style={{ margin: "6px 0 0" }}>Your current signal mix</h3>
+          </div>
+          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+            Each active theme influences what rises to the top of your digest.
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
+          {interestSignals.slice(0, 4).map((interest) => (
+            <div key={interest.id} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{interest.status}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "#d6ff3f" }}>{interest.intensity.toFixed(0)}%</div>
+              </div>
+              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10 }}>{titleCase(interest.name)}</div>
+              <div style={{ height: 9, borderRadius: 999, overflow: "hidden", background: "rgba(148,163,184,0.12)", marginTop: 12 }}>
+                <div
+                  style={{
+                    width: `${interest.intensity}%`,
+                    height: "100%",
+                    borderRadius: 999,
+                    background: "linear-gradient(90deg, #d6ff3f, #7dd3fc)",
+                  }}
+                />
+              </div>
+              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>
+                {interest.keywords.length} keyword signals guiding the brief
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {error && <p className="muted">{error}</p>}
 

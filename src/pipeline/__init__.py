@@ -140,7 +140,7 @@ class _PipelineLock:
         self._acquired = False
 
     def _collection(self):
-        return PipelineRun.get_pymongo_collection().database[self.COLLECTION]
+        return PipelineRun.get_motor_collection().database[self.COLLECTION]
 
     async def acquire(self) -> bool:
         """Try to claim the lock. Returns False if another process holds it."""

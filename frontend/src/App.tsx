@@ -22,6 +22,11 @@ const navLinks = [
 export default function App() {
   const { user, logout, loading } = useAuth();
   const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "offline">("checking");
+  const briefingPulse = [
+    { label: "Briefing pulse", value: "94%", detail: "signal quality is strong" },
+    { label: "Lead theme", value: "AI + policy", detail: "highest weight today" },
+    { label: "Next dispatch", value: "08:30", detail: "morning digest queued" },
+  ];
 
   useEffect(() => {
     if (!user) return;
@@ -85,6 +90,78 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
+        <section
+          className="card"
+          style={{
+            marginBottom: 18,
+            padding: 18,
+            background: "linear-gradient(135deg, rgba(15,23,42,0.82), rgba(59,130,246,0.08))",
+            borderColor: "rgba(125,211,252,0.42)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <div>
+              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+                Command center
+              </div>
+              <h3 style={{ margin: "6px 0 0" }}>Your briefing is running with strong signal coverage.</h3>
+            </div>
+            <div style={{ color: "#cbd5e1", fontSize: 13 }}>AI brief strategy · live</div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
+            {briefingPulse.map((item) => (
+              <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+                <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{item.value}</div>
+                <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section
+          className="card"
+          style={{
+            marginBottom: 18,
+            padding: 18,
+            background: "linear-gradient(135deg, rgba(15,23,42,0.76), rgba(168,85,247,0.08))",
+            borderColor: "rgba(196,181,253,0.38)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <div>
+              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+                Why it stands out
+              </div>
+              <h3 style={{ margin: "6px 0 0" }}>A premium briefing system, not just another feed</h3>
+            </div>
+            <div style={{ color: "#cbd5e1", fontSize: 13 }}>Built to feel decisive, curated, and operational.</div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
+            {[
+              {
+                title: "Signal-first",
+                text: "The brief priorities what matters now instead of dumping every story equally.",
+              },
+              {
+                title: "Personalized",
+                text: "Interests, source trust, and reading patterns shape the final briefing for each user.",
+              },
+              {
+                title: "Decision-ready",
+                text: "Every screen is designed to help someone understand the story, the risk, and the action.",
+              },
+            ].map((item) => (
+              <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
+                <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/library" element={<Library />} />

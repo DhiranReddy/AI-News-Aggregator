@@ -13,6 +13,7 @@ export default function Library() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Record<string, "more" | "less">>({});
 
   const loadPage = (nextPage: number, replace = false) => {
     setLoading(true);
@@ -75,12 +76,58 @@ export default function Library() {
     try {
       const updated = await api.articleFeedback(id, direction);
       setArticles((current) => current.map((article) => (article.id === id ? updated : article)));
+      setFeedback((current) => ({ ...current, [id]: direction }));
     } catch {
       setError("That feedback could not be saved. Please try again.");
     }
   };
 
+  const getSignalTone = (score?: number) => {
+    if ((score ?? 0) >= 3) return "Strong match";
+    if ((score ?? 0) >= 1) return "Relevant";
+    if ((score ?? 0) <= -3) return "Low signal";
+    if ((score ?? 0) <= -1) return "Needs less";
+    return "Neutral";
+  };
+
   const isSaved = (id: string) => saved.some((item) => item.article.id === id);
+
+  const averageSignal = articles.length
+    ? Math.round((articles.reduce((total, article) => total + (article.feedback_score ?? 0), 0) / articles.length) * 10) / 10
+    : 0;
+  const positiveSignals = articles.filter((article) => (article.feedback_score ?? 0) > 0).length;
+  const readingSpotlight = useMemo(() => {
+    const ranked = [...libraryArticles].sort((a, b) => (b.feedback_score ?? 0) - (a.feedback_score ?? 0));
+    const lead = ranked[0] ?? null;
+    const nextReads = ranked.slice(1, 4);
+
+    return {
+      lead,
+      nextReads,
+      momentum: saved.length >= 3 ? "Rising" : saved.length > 0 ? "Building" : "Warm-up",
+      readNow: topics.length > 0 ? `Focus lane: ${topics[0]}` : "Add interests to sharpen the queue",
+    };
+  }, [libraryArticles, saved.length, topics]);
+  const libraryInsights = [
+    {
+      label: "Signal balance",
+      value: `${averageSignal > 0 ? "+" : ""}${averageSignal}`,
+      detail: `${positiveSignals} stories trending with your preferences`,
+      accent: "#d6ff3f",
+    },
+    {
+      label: "Saved queue",
+      value: String(saved.length),
+      detail: saved.length > 0 ? "stories earmarked for later" : "nothing saved yet",
+      accent: "#7dd3fc",
+    },
+    {
+      label: "Current focus",
+      value: `${topics.length || 0}`,
+      detail: topics.length > 0 ? "active topic clusters" : "add more interests to sharpen the feed",
+      accent: "#c4b5fd",
+    },
+  ];
 
   return (
     <div className="library-page">
@@ -101,6 +148,93 @@ export default function Library() {
           </span>
         </div>
       </header>
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 18,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(59,130,246,0.08))",
+          borderColor: "rgba(125,211,252,0.4)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              Reading signal
+            </div>
+            <h3 style={{ margin: "6px 0 0" }}>Why this queue is worth your time</h3>
+          </div>
+          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+            Your library is learning from what you save and signal.
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
+          {libraryInsights.map((item) => (
+            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
+              <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 18,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(168,85,247,0.08))",
+          borderColor: "rgba(196,181,253,0.38)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              Briefing spotlight
+            </div>
+            <h3 style={{ margin: "6px 0 0" }}>The best next read for your current mood</h3>
+          </div>
+          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+            {readingSpotlight.momentum} · {readingSpotlight.readNow}
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, marginTop: 16 }}>
+          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 16 }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Best match</div>
+            {readingSpotlight.lead ? (
+              <>
+                <div style={{ marginTop: 10, fontSize: 20, fontWeight: 700, lineHeight: 1.3 }}>{readingSpotlight.lead.title}</div>
+                <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.6, fontSize: 13 }}>
+                  {readingSpotlight.lead.ai_summary || readingSpotlight.lead.summary || "This story aligns closely with your current interests and saved reading patterns."}
+                </p>
+              </>
+            ) : (
+              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.6, fontSize: 13 }}>
+                Save or signal more stories to unlock a sharper editorial recommendation.
+              </p>
+            )}
+          </div>
+
+          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 16 }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Next in line</div>
+            <ul style={{ margin: "10px 0 0", paddingLeft: 18, color: "#e2e8f0", display: "grid", gap: 10 }}>
+              {readingSpotlight.nextReads.length > 0 ? (
+                readingSpotlight.nextReads.map((article) => (
+                  <li key={article.id} style={{ lineHeight: 1.5 }}>
+                    <span style={{ color: "#d6ff3f", fontWeight: 700 }}>{article.feedback_score ?? 0}</span> · {article.title}
+                  </li>
+                ))
+              ) : (
+                <li style={{ opacity: 0.8 }}>No strong next reads yet. Add interest signals to personalize the queue.</li>
+              )}
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <div className="library-controls">
         <label className="search-box">
@@ -148,6 +282,24 @@ export default function Library() {
                   <time>{new Date(article.published_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
                 )}
               </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    borderRadius: 999,
+                    background: (article.feedback_score ?? 0) >= 1 ? "rgba(214,255,63,0.15)" : (article.feedback_score ?? 0) <= -1 ? "rgba(255,108,53,0.12)" : "rgba(148,163,184,0.12)",
+                    color: "#e2e8f0",
+                    padding: "4px 8px",
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: ".08em",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {article.feedback_score ?? 0} signal
+                </span>
+                <span style={{ fontSize: 11, color: "#94a3b8" }}>{getSignalTone(article.feedback_score)}</span>
+              </div>
               <h2>{article.title}</h2>
               {(article.ai_summary || article.summary) && <p>{article.ai_summary || article.summary}</p>}
               {(article.ai_categories || []).length > 0 && (
@@ -166,10 +318,24 @@ export default function Library() {
               >
                 ★
               </button>
-              <button className="feedback" onClick={() => giveFeedback(article.id, "more")}>
+              <button
+                className="feedback"
+                onClick={() => giveFeedback(article.id, "more")}
+                style={{
+                  fontWeight: feedback[article.id] === "more" ? 700 : 400,
+                  color: feedback[article.id] === "more" ? "#d6ff3f" : undefined,
+                }}
+              >
                 More like this
               </button>
-              <button className="feedback" onClick={() => giveFeedback(article.id, "less")}>
+              <button
+                className="feedback"
+                onClick={() => giveFeedback(article.id, "less")}
+                style={{
+                  fontWeight: feedback[article.id] === "less" ? 700 : 400,
+                  color: feedback[article.id] === "less" ? "#ffb199" : undefined,
+                }}
+              >
                 Less
               </button>
               <a href={article.url} target="_blank" rel="noreferrer">

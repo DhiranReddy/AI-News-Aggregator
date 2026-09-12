@@ -136,6 +136,24 @@ export default function AuthPage() {
           </div>
         </section>
 
+        <section className="proof-section">
+          <div className="proof-card">
+            <span>03</span>
+            <strong>Signal layers</strong>
+            <p>Source trust, topic intent, and live relevance all feed the final brief.</p>
+          </div>
+          <div className="proof-card">
+            <span>24/7</span>
+            <strong>Always-on pulse</strong>
+            <p>Your briefing stays current without forcing constant manual checking.</p>
+          </div>
+          <div className="proof-card">
+            <span>1 click</span>
+            <strong>To the source</strong>
+            <p>Follow a story to the original reporting instead of getting stranded in summaries.</p>
+          </div>
+        </section>
+
         <section className="brief-section" id="preview">
           <div className="brief-copy">
             <span className="section-kicker">YOUR BRIEF, ON A GOOD DAY</span>

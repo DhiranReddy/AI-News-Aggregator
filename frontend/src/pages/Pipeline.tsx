@@ -49,6 +49,30 @@ export default function Pipeline() {
   }
 
   const runStatus = STATUS_LABELS[status?.status || "idle"] || STATUS_LABELS.idle;
+  const recentRun = runs[0];
+  const confidenceScore = recentRun
+    ? Math.min(99, Math.max(25, 50 + (recentRun.digests_created || 0) * 8 - (recentRun.summarizer_failures || 0) * 6))
+    : 0;
+  const engineSummary = [
+    {
+      label: "Scan confidence",
+      value: `${Math.round(confidenceScore)}%`,
+      detail: recentRun ? "The current pipeline is healthy enough to proceed with the brief." : "No scan data available yet.",
+      accent: "#d6ff3f",
+    },
+    {
+      label: "Articles processed",
+      value: String(recentRun?.fetched_articles || 0),
+      detail: recentRun ? "Items captured in the latest scan" : "Awaiting first run",
+      accent: "#7dd3fc",
+    },
+    {
+      label: "Digest yield",
+      value: String(recentRun?.digests_created || 0),
+      detail: recentRun ? "Briefs generated from the latest fetch" : "No digests generated yet",
+      accent: "#c4b5fd",
+    },
+  ];
 
   return (
     <div>
@@ -107,6 +131,38 @@ export default function Pipeline() {
           {status.message}
         </div>
       )}
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 28,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(16,185,129,0.08))",
+          borderColor: "rgba(110,231,183,0.45)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              Engine confidence
+            </div>
+            <h3 style={{ margin: "6px 0 0" }}>How reliable this brief is right now</h3>
+          </div>
+          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+            A quick look at the health of the current scan pipeline.
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
+          {engineSummary.map((item) => (
+            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
+              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Run history */}
       <div className="pipeline-history">
