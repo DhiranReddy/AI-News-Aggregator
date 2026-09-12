@@ -101,20 +101,20 @@ export default function App() {
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
             <div>
-              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
                 Command center
               </div>
-              <h3 style={{ margin: "6px 0 0" }}>Your briefing is running with strong signal coverage.</h3>
+              <h3 style={{ margin: "6px 0 0", color: "#172534" }}>Your briefing is running with strong signal coverage.</h3>
             </div>
-            <div style={{ color: "#cbd5e1", fontSize: 13 }}>AI brief strategy · live</div>
+            <div style={{ color: "#172534", fontSize: 13 }}>AI brief strategy · live</div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
             {briefingPulse.map((item) => (
               <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
-                <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{item.value}</div>
-                <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
+                <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: "#172534" }}>{item.value}</div>
+                <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
               </div>
             ))}
           </div>
@@ -131,12 +131,12 @@ export default function App() {
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
             <div>
-              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
                 Why it stands out
               </div>
-              <h3 style={{ margin: "6px 0 0" }}>A premium briefing system, not just another feed</h3>
+              <h3 style={{ margin: "6px 0 0", color: "#172534" }}>A premium briefing system, not just another feed</h3>
             </div>
-            <div style={{ color: "#cbd5e1", fontSize: 13 }}>Built to feel decisive, curated, and operational.</div>
+            <div style={{ color: "#172534", fontSize: 13 }}>Built to feel decisive, curated, and operational.</div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
@@ -155,8 +155,8 @@ export default function App() {
               },
             ].map((item) => (
               <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
-                <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.title}</div>
+                <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
               </div>
             ))}
           </div>

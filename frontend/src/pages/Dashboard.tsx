@@ -368,14 +368,14 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: "#364a5d" }}>
               Digest mode
             </div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>
+            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6, color: "#172534" }}>
               {modeMeta.label}
             </div>
           </div>
-          <div style={{ fontSize: 12, color: "#cbd5e1", maxWidth: 420 }}>
+          <div style={{ fontSize: 12, color: "#172534", maxWidth: 420 }}>
             {modeMeta.summary}
           </div>
         </div>
@@ -387,9 +387,9 @@ export default function Dashboard() {
               type="button"
               onClick={() => setBriefMode(mode.key)}
               style={{
-                border: briefMode === mode.key ? `1px solid ${mode.accent}` : "1px solid rgba(148,163,184,0.25)",
+                border: briefMode === mode.key ? `1px solid ${mode.accent}` : "1px solid rgba(23,37,52,0.2)",
                 background: briefMode === mode.key ? "rgba(230,91,49,0.1)" : "rgba(255,255,255,0.2)",
-                color: "#e2e8f0",
+                color: "#172534",
                 borderRadius: 999,
                 padding: "8px 12px",
                 fontWeight: 600,
@@ -443,27 +443,27 @@ export default function Dashboard() {
       <section className="card" style={{ marginBottom: 20, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Personalization
             </div>
-            <h3 style={{ margin: "6px 0 0" }}>Why this briefing matches you</h3>
+            <h3 style={{ margin: "6px 0 0", color: "#172534" }}>Why this briefing matches you</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             {modeMeta.label} mode is shaping your current overview.
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 14 }}>
           <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Mode</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{modeMeta.label}</div>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>Mode</div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8, color: "#172534" }}>{modeMeta.label}</div>
           </div>
           <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Focus</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{activeInterests.length} active interests</div>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>Focus</div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8, color: "#172534" }}>{activeInterests.length} active interests</div>
           </div>
           <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Signal</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{health?.sources_count ?? 0} live sources</div>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>Signal</div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8, color: "#172534" }}>{health?.sources_count ?? 0} live sources</div>
           </div>
         </div>
       </section>
@@ -479,12 +479,12 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Briefing narrative
             </div>
-            <h3 style={{ margin: "6px 0 0" }}>What the digest is saying right now</h3>
+            <h3 style={{ margin: "6px 0 0", color: "#172534" }}>What the digest is saying right now</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             A story-first read on the current signal landscape.
           </div>
         </div>
@@ -492,8 +492,8 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {briefingNarrative.map((item) => (
             <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
-              <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.title}</div>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
             </div>
           ))}
         </div>
