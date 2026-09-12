@@ -6,6 +6,29 @@ const BASE = API_ORIGIN ? `${API_ORIGIN}/api/v1` : "/api/v1";
 const STORAGE_KEY = "ai_news_token";
 const AUTH_CHECK_TIMEOUT_MS = 5000;
 
+function normalizeErrorMessage(payload: unknown): string {
+  if (typeof payload === "string") return payload;
+  if (Array.isArray(payload)) {
+    return payload
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object") {
+          const msg = (item as { msg?: string; detail?: string }).msg ?? (item as { detail?: string }).detail;
+          if (msg) return String(msg);
+          return JSON.stringify(item);
+        }
+        return String(item);
+      })
+      .join("; ");
+  }
+  if (payload && typeof payload === "object") {
+    const msg = (payload as { detail?: string; message?: string }).detail ?? (payload as { message?: string }).message;
+    if (msg) return String(msg);
+    return JSON.stringify(payload);
+  }
+  return "Request failed";
+}
+
 async function checkSession(token: string): Promise<UserProfile> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), AUTH_CHECK_TIMEOUT_MS);
@@ -58,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: "Login failed" }));
-      throw new Error(err.detail || "Login failed");
+      throw new Error(normalizeErrorMessage((err as { detail?: unknown }).detail ?? err) || "Login failed");
     }
     const data = await res.json();
     localStorage.setItem(STORAGE_KEY, data.token);
@@ -74,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: "Registration failed" }));
-      throw new Error(err.detail || "Registration failed");
+      throw new Error(normalizeErrorMessage((err as { detail?: unknown }).detail ?? err) || "Registration failed");
     }
     const data = await res.json();
     localStorage.setItem(STORAGE_KEY, data.api_token);

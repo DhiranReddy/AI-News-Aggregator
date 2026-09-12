@@ -28,6 +28,29 @@ function authHeaders(): Record<string, string> {
   return {};
 }
 
+function normalizeErrorDetail(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object") {
+          const msg = (item as { msg?: string; detail?: string }).msg ?? (item as { detail?: string }).detail;
+          if (msg) return String(msg);
+          return JSON.stringify(item);
+        }
+        return String(item);
+      })
+      .join("; ");
+  }
+  if (detail && typeof detail === "object") {
+    const msg = (detail as { detail?: string; message?: string }).detail ?? (detail as { message?: string }).message;
+    if (msg) return String(msg);
+    return JSON.stringify(detail);
+  }
+  return "Request failed";
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -40,7 +63,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: `Request failed: ${res.status}` }));
-    throw new Error(body.detail || `Request failed: ${res.status} ${res.statusText}`);
+    const message = normalizeErrorDetail((body as { detail?: unknown }).detail ?? body);
+    throw new Error(message || `Request failed: ${res.status} ${res.statusText}`);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
