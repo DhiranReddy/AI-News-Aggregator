@@ -143,12 +143,12 @@ export default function Pipeline() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Engine confidence
             </div>
             <h3 style={{ margin: "6px 0 0" }}>How reliable this brief is right now</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             A quick look at the health of the current scan pipeline.
           </div>
         </div>
@@ -156,9 +156,9 @@ export default function Pipeline() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {engineSummary.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
               <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>

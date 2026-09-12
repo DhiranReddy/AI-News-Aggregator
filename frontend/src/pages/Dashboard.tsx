@@ -510,14 +510,14 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: "#364a5d" }}>
               Smart schedule
             </div>
             <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>
               {scheduleMeta.label}
             </div>
           </div>
-          <div style={{ fontSize: 12, color: "#cbd5e1", maxWidth: 420 }}>
+          <div style={{ fontSize: 12, color: "#172534", maxWidth: 420 }}>
             {scheduleMeta.summary}
           </div>
         </div>
@@ -531,7 +531,7 @@ export default function Dashboard() {
               style={{
                 border: schedule === entry.key ? `1px solid ${entry.accent}` : "1px solid rgba(148,163,184,0.25)",
                 background: schedule === entry.key ? "rgba(230,91,49,0.08)" : "rgba(255,255,255,0.2)",
-                color: "#e2e8f0",
+                color: "#172534",
                 borderRadius: 999,
                 padding: "8px 12px",
                 fontWeight: 600,
@@ -547,12 +547,12 @@ export default function Dashboard() {
       <section className="card" style={{ marginBottom: 20, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Brief preview
             </div>
             <h3 style={{ margin: "6px 0 0" }}>What your next digest will emphasize</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             {scheduleMeta.label} · {scheduleMeta.time}
           </div>
         </div>
@@ -568,11 +568,11 @@ export default function Dashboard() {
                 padding: 14,
               }}
             >
-              <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#94a3b8" }}>
+              <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#364a5d" }}>
                 {story.tag}
               </div>
               <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{story.title}</div>
-              <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5 }}>{story.summary}</p>
+              <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5 }}>{story.summary}</p>
             </div>
           ))}
         </div>
@@ -588,19 +588,19 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Delivery window
             </div>
             <h3 style={{ margin: "6px 0 0" }}>When your briefing should land</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             {timezoneMeta.label} · {deliveryTime}
           </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
           <div style={{ border: "1px solid rgba(23,37,52,0.15)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#94a3b8" }}>Time zone</div>
+            <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#364a5d" }}>Time zone</div>
             <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
               {TIMEZONES.map((entry) => (
                 <button
@@ -610,7 +610,7 @@ export default function Dashboard() {
                   style={{
                     border: timezone === entry.key ? "1px solid #7dd3fc" : "1px solid rgba(148,163,184,0.25)",
                     background: timezone === entry.key ? "rgba(230,91,49,0.08)" : "rgba(255,255,255,0.2)",
-                    color: "#e2e8f0",
+                    color: "#172534",
                     borderRadius: 999,
                     padding: "7px 10px",
                     fontWeight: 600,
@@ -624,9 +624,9 @@ export default function Dashboard() {
           </div>
 
           <div style={{ border: "1px solid rgba(23,37,52,0.15)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#94a3b8" }}>Quick summary</div>
+            <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#364a5d" }}>Quick summary</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>{scheduleMeta.label}</div>
-            <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5 }}>
+            <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5 }}>
               Your digest is configured for {scheduleMeta.time} in {timezoneMeta.label}. This keeps the brief aligned to your working rhythm.
             </p>
           </div>
@@ -644,12 +644,12 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Signal pulse
             </div>
             <h3 style={{ margin: "6px 0 0" }}>Why this briefing feels tailored</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             Live briefing quality across your attention mix.
           </div>
         </div>
@@ -658,7 +658,7 @@ export default function Dashboard() {
           {signalPulse.map((metric) => (
             <div key={metric.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>
                   {metric.label}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: metric.accent }}>{metric.value.toFixed(0)}%</div>
@@ -673,7 +673,7 @@ export default function Dashboard() {
                   }}
                 />
               </div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", fontSize: 12, lineHeight: 1.5 }}>{metric.summary}</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", fontSize: 12, lineHeight: 1.5 }}>{metric.summary}</p>
             </div>
           ))}
         </div>
@@ -690,12 +690,12 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Trend radar
             </div>
             <h3 style={{ margin: "6px 0 0" }}>What is moving in your world</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             Themes getting more attention in the latest scan.
           </div>
         </div>
@@ -704,7 +704,7 @@ export default function Dashboard() {
           {trendSignals.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#f8fafc" }}>{item.signal}</div>
               </div>
               <div style={{ fontSize: 25, fontWeight: 800, marginTop: 10 }}>{item.intensity.toFixed(0)}%</div>
@@ -718,7 +718,7 @@ export default function Dashboard() {
                   }}
                 />
               </div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", fontSize: 12, lineHeight: 1.5 }}>{item.count} mentions in the latest scan</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", fontSize: 12, lineHeight: 1.5 }}>{item.count} mentions in the latest scan</p>
             </div>
           ))}
         </div>
@@ -735,12 +735,12 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Brief delta
             </div>
             <h3 style={{ margin: "6px 0 0" }}>What changed since yesterday</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             A quick read on how your signal has shifted.
           </div>
         </div>
@@ -748,9 +748,9 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {briefDelta.map((metric) => (
             <div key={metric.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{metric.label}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{metric.label}</div>
               <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: metric.accent }}>{metric.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{metric.detail}</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{metric.detail}</p>
             </div>
           ))}
         </div>
@@ -767,12 +767,12 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Executive snapshot
             </div>
             <h3 style={{ margin: "6px 0 0" }}>Your briefing in one glance</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             A decision-ready summary of what matters now.
           </div>
         </div>
@@ -780,9 +780,9 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {executiveSnapshot.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
               <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>
@@ -799,12 +799,12 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Weekly highlights
             </div>
             <h3 style={{ margin: "6px 0 0" }}>The story arc behind this week's briefing</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             A narrative summary of how your attention is moving.
           </div>
         </div>
@@ -812,9 +812,9 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
           {weeklyHighlights.map((item) => (
             <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.title}</div>
               <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>
@@ -831,12 +831,12 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Decision board
             </div>
             <h3 style={{ margin: "6px 0 0" }}>What your briefing is telling you to do next</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             A simple, clear action layer for the next brief window.
           </div>
         </div>
@@ -844,9 +844,9 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {decisionBoard.map((item) => (
             <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.title}</div>
               <div style={{ fontSize: 20, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>
@@ -863,30 +863,30 @@ export default function Dashboard() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Quick wins
             </div>
             <h3 style={{ margin: "6px 0 0" }}>The three moves worth making before the next brief lands</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>Low effort, high signal.</div>
+          <div style={{ color: "#172534", fontSize: 13 }}>Low effort, high signal.</div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>1 · Confirm the top cluster</div>
-            <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>1 · Confirm the top cluster</div>
+            <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 13 }}>
               Keep {trendSignals[0]?.label || "your strongest topic"} visible in the brief so the signal is not diluted by less relevant updates.
             </p>
           </div>
           <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>2 · Tune your next scan</div>
-            <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>2 · Tune your next scan</div>
+            <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 13 }}>
               Use a tighter {modeMeta.label.toLowerCase()} mode to make the next digest more decisive and less noisy.
             </p>
           </div>
           <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>3 · Keep the watchlist fresh</div>
-            <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>3 · Keep the watchlist fresh</div>
+            <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 13 }}>
               Refresh your interests so the digest keeps reflecting what matters most instead of stale context.
             </p>
           </div>

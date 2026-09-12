@@ -96,12 +96,12 @@ export default function Interests() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Interest signal
             </div>
             <h3 style={{ margin: "6px 0 0" }}>How your themes are shaping the brief</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             Stronger interests produce higher-priority signal in your feed.
           </div>
         </div>
@@ -109,9 +109,9 @@ export default function Interests() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {strategySummary.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
               <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
-              <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>
@@ -128,12 +128,12 @@ export default function Interests() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Theme strength
             </div>
             <h3 style={{ margin: "6px 0 0" }}>Your current signal mix</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             Each active theme influences what rises to the top of your digest.
           </div>
         </div>
@@ -142,7 +142,7 @@ export default function Interests() {
           {interestSignals.slice(0, 4).map((interest) => (
             <div key={interest.id} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.2)", borderRadius: 16, padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{interest.status}</div>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{interest.status}</div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#d6ff3f" }}>{interest.intensity.toFixed(0)}%</div>
               </div>
               <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10 }}>{titleCase(interest.name)}</div>
@@ -156,7 +156,7 @@ export default function Interests() {
                   }}
                 />
               </div>
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>
                 {interest.keywords.length} keyword signals guiding the brief
               </p>
             </div>

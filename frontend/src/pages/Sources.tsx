@@ -119,12 +119,12 @@ export default function Sources() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Coverage snapshot
             </div>
             <h3 style={{ margin: "6px 0 0" }}>A real-time read on source quality and breadth</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             The brief only stays strong when the feeding stack remains healthy and diverse.
           </div>
         </div>
@@ -132,9 +132,9 @@ export default function Sources() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {coverageSnapshot.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
               <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
-              <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>
@@ -151,12 +151,12 @@ export default function Sources() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Source trust
             </div>
             <h3 style={{ margin: "6px 0 0" }}>Which sources are shaping the signal</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             Signal quality is weighted by source freshness, health, and trust.
           </div>
         </div>
@@ -166,7 +166,7 @@ export default function Sources() {
             const trustScore = Math.min(99, Math.round(((source.trust_weight || 1) * 50) + ((source.health_status === "healthy" ? 25 : 0) + (source.last_item_count || 0) * 0.8)));
             return (
               <div key={source.id} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{source.name}</div>
+                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{source.name}</div>
                 <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{trustScore}%</div>
                 <div style={{ height: 9, borderRadius: 999, overflow: "hidden", background: "rgba(23,37,52,0.08)", marginTop: 12 }}>
                   <div
@@ -178,7 +178,7 @@ export default function Sources() {
                     }}
                   />
                 </div>
-                <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>
+                <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>
                   {source.source_type.toUpperCase()} · {source.health_status || "unknown"}
                 </p>
               </div>

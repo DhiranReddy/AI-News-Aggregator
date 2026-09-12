@@ -160,12 +160,12 @@ export default function Library() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Reading signal
             </div>
             <h3 style={{ margin: "6px 0 0" }}>Why this queue is worth your time</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             Your library is learning from what you save and signal.
           </div>
         </div>
@@ -173,9 +173,9 @@ export default function Library() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {libraryInsights.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
               <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
-              <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
+              <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>
@@ -192,36 +192,36 @@ export default function Library() {
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#94a3b8" }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
               Briefing spotlight
             </div>
             <h3 style={{ margin: "6px 0 0" }}>The best next read for your current mood</h3>
           </div>
-          <div style={{ color: "#cbd5e1", fontSize: 13 }}>
+          <div style={{ color: "#172534", fontSize: 13 }}>
             {readingSpotlight.momentum} · {readingSpotlight.readNow}
           </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16, marginTop: 16 }}>
           <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 16 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Best match</div>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>Best match</div>
             {readingSpotlight.lead ? (
               <>
                 <div style={{ marginTop: 10, fontSize: 20, fontWeight: 700, lineHeight: 1.3 }}>{readingSpotlight.lead.title}</div>
-                <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.6, fontSize: 13 }}>
+                <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.6, fontSize: 13 }}>
                   {readingSpotlight.lead.ai_summary || readingSpotlight.lead.summary || "This story aligns closely with your current interests and saved reading patterns."}
                 </p>
               </>
             ) : (
-              <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.6, fontSize: 13 }}>
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.6, fontSize: 13 }}>
                 Save or signal more stories to unlock a sharper editorial recommendation.
               </p>
             )}
           </div>
 
           <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 16 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>Next in line</div>
-            <ul style={{ margin: "10px 0 0", paddingLeft: 18, color: "#e2e8f0", display: "grid", gap: 10 }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>Next in line</div>
+            <ul style={{ margin: "10px 0 0", paddingLeft: 18, color: "#172534", display: "grid", gap: 10 }}>
               {readingSpotlight.nextReads.length > 0 ? (
                 readingSpotlight.nextReads.map((article) => (
                   <li key={article.id} style={{ lineHeight: 1.5 }}>
@@ -288,7 +288,7 @@ export default function Library() {
                     display: "inline-flex",
                     borderRadius: 999,
                     background: (article.feedback_score ?? 0) >= 1 ? "rgba(223,233,191,0.18)" : (article.feedback_score ?? 0) <= -1 ? "rgba(255,108,53,0.12)" : "rgba(23,37,52,0.08)",
-                    color: "#e2e8f0",
+                    color: "#172534",
                     padding: "4px 8px",
                     fontSize: 10,
                     fontWeight: 700,
@@ -298,7 +298,7 @@ export default function Library() {
                 >
                   {article.feedback_score ?? 0} signal
                 </span>
-                <span style={{ fontSize: 11, color: "#94a3b8" }}>{getSignalTone(article.feedback_score)}</span>
+                <span style={{ fontSize: 11, color: "#364a5d" }}>{getSignalTone(article.feedback_score)}</span>
               </div>
               <h2>{article.title}</h2>
               {(article.ai_summary || article.summary) && <p>{article.ai_summary || article.summary}</p>}
