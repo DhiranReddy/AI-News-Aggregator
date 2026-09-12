@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { AuthContextType, UserProfile } from "./types";
 
-const BASE = (import.meta.env.VITE_API_BASE_URL ?? "/api/v1").replace(/\/$/, "");
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+const BASE = API_ORIGIN ? `${API_ORIGIN}/api/v1` : "/api/v1";
 const STORAGE_KEY = "ai_news_token";
 const AUTH_CHECK_TIMEOUT_MS = 5000;
 

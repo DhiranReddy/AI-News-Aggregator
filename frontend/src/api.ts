@@ -13,7 +13,8 @@ import type {
   UserProfile,
 } from "./types";
 
-const BASE = (import.meta.env.VITE_API_BASE_URL ?? "/api/v1").replace(/\/$/, "");
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+const BASE = API_ORIGIN ? `${API_ORIGIN}/api/v1` : "/api/v1";
 
 function getToken(): string | null {
   return localStorage.getItem("ai_news_token");
