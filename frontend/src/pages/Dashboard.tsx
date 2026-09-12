@@ -388,7 +388,7 @@ export default function Dashboard() {
               onClick={() => setBriefMode(mode.key)}
               style={{
                 border: briefMode === mode.key ? `1px solid ${mode.accent}` : "1px solid rgba(148,163,184,0.25)",
-                background: briefMode === mode.key ? "rgba(214,255,63,0.12)" : "rgba(15,23,42,0.5)",
+                background: briefMode === mode.key ? "rgba(214,255,63,0.12)" : "rgba(8,19,30,0.78)",
                 color: "#e2e8f0",
                 borderRadius: 999,
                 padding: "8px 12px",
@@ -491,7 +491,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {briefingNarrative.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
               <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
             </div>
@@ -530,7 +530,7 @@ export default function Dashboard() {
               onClick={() => setSchedule(entry.key)}
               style={{
                 border: schedule === entry.key ? `1px solid ${entry.accent}` : "1px solid rgba(148,163,184,0.25)",
-                background: schedule === entry.key ? "rgba(125,211,252,0.18)" : "rgba(15,23,42,0.5)",
+                background: schedule === entry.key ? "rgba(125,211,252,0.18)" : "rgba(8,19,30,0.78)",
                 color: "#e2e8f0",
                 borderRadius: 999,
                 padding: "8px 12px",
@@ -563,7 +563,7 @@ export default function Dashboard() {
               key={story.title}
               style={{
                 border: "1px solid rgba(148,163,184,0.2)",
-                background: index === 0 ? "rgba(214,255,63,0.08)" : "rgba(15,23,42,0.52)",
+                background: index === 0 ? "rgba(214,255,63,0.08)" : "rgba(8,19,30,0.8)",
                 borderRadius: 16,
                 padding: 14,
               }}
@@ -609,7 +609,7 @@ export default function Dashboard() {
                   onClick={() => setTimezone(entry.key)}
                   style={{
                     border: timezone === entry.key ? "1px solid #7dd3fc" : "1px solid rgba(148,163,184,0.25)",
-                    background: timezone === entry.key ? "rgba(125,211,252,0.18)" : "rgba(15,23,42,0.5)",
+                    background: timezone === entry.key ? "rgba(125,211,252,0.18)" : "rgba(8,19,30,0.78)",
                     color: "#e2e8f0",
                     borderRadius: 999,
                     padding: "7px 10px",
@@ -656,7 +656,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {signalPulse.map((metric) => (
-            <div key={metric.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+            <div key={metric.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>
                   {metric.label}
@@ -702,7 +702,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {trendSignals.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#f8fafc" }}>{item.signal}</div>
@@ -747,7 +747,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {briefDelta.map((metric) => (
-            <div key={metric.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+            <div key={metric.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{metric.label}</div>
               <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: metric.accent }}>{metric.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{metric.detail}</p>
@@ -779,7 +779,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {executiveSnapshot.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
               <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -811,7 +811,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
           {weeklyHighlights.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
               <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -843,7 +843,7 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {decisionBoard.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+            <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
               <div style={{ fontSize: 20, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -872,19 +872,19 @@ export default function Dashboard() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>1 · Confirm the top cluster</div>
             <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
               Keep {trendSignals[0]?.label || "your strongest topic"} visible in the brief so the signal is not diluted by less relevant updates.
             </p>
           </div>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>2 · Tune your next scan</div>
             <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
               Use a tighter {modeMeta.label.toLowerCase()} mode to make the next digest more decisive and less noisy.
             </p>
           </div>
-          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+          <div style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>3 · Keep the watchlist fresh</div>
             <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.5, fontSize: 13 }}>
               Refresh your interests so the digest keeps reflecting what matters most instead of stale context.

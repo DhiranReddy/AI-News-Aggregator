@@ -113,7 +113,7 @@ export default function Sources() {
         style={{
           marginBottom: 18,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(34,197,94,0.08))",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(34,197,94,0.08))",
           borderColor: "rgba(134,239,172,0.45)",
         }}
       >
@@ -131,7 +131,7 @@ export default function Sources() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
           {coverageSnapshot.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+            <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
               <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
               <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -145,7 +145,7 @@ export default function Sources() {
         style={{
           marginBottom: 24,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.72), rgba(34,197,94,0.08))",
+          background: "linear-gradient(135deg, rgba(7,24,39,0.8), rgba(34,197,94,0.08))",
           borderColor: "rgba(134,239,172,0.45)",
         }}
       >
@@ -165,7 +165,7 @@ export default function Sources() {
           {topSources.map((source) => {
             const trustScore = Math.min(99, Math.round(((source.trust_weight || 1) * 50) + ((source.health_status === "healthy" ? 25 : 0) + (source.last_item_count || 0) * 0.8)));
             return (
-              <div key={source.id} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+              <div key={source.id} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{source.name}</div>
                 <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{trustScore}%</div>
                 <div style={{ height: 9, borderRadius: 999, overflow: "hidden", background: "rgba(148,163,184,0.12)", marginTop: 12 }}>

@@ -111,7 +111,7 @@ export default function App() {
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
             {briefingPulse.map((item) => (
-              <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.5)", borderRadius: 16, padding: 14 }}>
+              <div key={item.label} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.78)", borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.label}</div>
                 <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{item.value}</div>
                 <p style={{ margin: "8px 0 0", color: "#cbd5e1", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
@@ -154,7 +154,7 @@ export default function App() {
                 text: "Every screen is designed to help someone understand the story, the risk, and the action.",
               },
             ].map((item) => (
-              <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(15,23,42,0.52)", borderRadius: 16, padding: 14 }}>
+              <div key={item.title} style={{ border: "1px solid rgba(148,163,184,0.2)", background: "rgba(8,19,30,0.8)", borderRadius: 16, padding: 14 }}>
                 <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#94a3b8" }}>{item.title}</div>
                 <p style={{ margin: "10px 0 0", color: "#e2e8f0", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
               </div>
