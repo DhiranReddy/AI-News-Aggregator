@@ -14,6 +14,7 @@ export default function Library() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Record<string, "more" | "less">>({});
+  const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
 
   const loadPage = (nextPage: number, replace = false) => {
     setLoading(true);
@@ -91,6 +92,9 @@ export default function Library() {
   };
 
   const isSaved = (id: string) => saved.some((item) => item.article.id === id);
+
+  const openArticle = (article: Article) => setSelectedArticle(article);
+  const closeArticle = () => setSelectedArticle(null);
 
   const averageSignal = articles.length
     ? Math.round((articles.reduce((total, article) => total + (article.feedback_score ?? 0), 0) / articles.length) * 10) / 10
@@ -274,7 +278,7 @@ export default function Library() {
 
       <section className="library-list">
         {visible.map((article) => (
-          <article className="library-item" key={article.id}>
+          <article className="library-item" key={article.id} onClick={() => openArticle(article)}>
             <div className="library-main">
               <div className="library-meta">
                 <span>{article.source_name || "AI PICK"}</span>
@@ -310,7 +314,7 @@ export default function Library() {
                 </div>
               )}
             </div>
-            <div className="library-actions">
+            <div className="library-actions" onClick={(event) => event.stopPropagation()}>
               <button
                 className={isSaved(article.id) ? "bookmark active" : "bookmark"}
                 onClick={() => toggleSaved(article.id)}
@@ -338,13 +342,58 @@ export default function Library() {
               >
                 Less
               </button>
-              <a href={article.url} target="_blank" rel="noreferrer">
+              <a href={article.url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
                 Read ↗
               </a>
             </div>
           </article>
         ))}
       </section>
+
+      {selectedArticle && (
+        <div className="article-modal-backdrop" onClick={closeArticle}>
+          <div className="article-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
+            <button className="article-modal-close" onClick={closeArticle} aria-label="Close article summary">
+              ×
+            </button>
+
+            <div className="article-modal-header">
+              <span className="article-modal-badge">{selectedArticle.source_name || "AI PICK"}</span>
+              <span className="article-modal-score">{selectedArticle.feedback_score ?? 0} signal</span>
+            </div>
+
+            <h3>{selectedArticle.title}</h3>
+            <p className="article-modal-meta">
+              {selectedArticle.published_at ? new Date(selectedArticle.published_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Recent"}
+              {selectedArticle.author ? ` · ${selectedArticle.author}` : ""}
+            </p>
+
+            <div className="article-modal-summary">
+              {(selectedArticle.ai_summary || selectedArticle.summary) || "This story is relevant to your briefing and is being surfaced because it matches your current signal profile."}
+            </div>
+
+            {(selectedArticle.ai_categories || []).length > 0 && (
+              <div className="article-modal-tags">
+                {(selectedArticle.ai_categories || []).slice(0, 6).map((tag) => (
+                  <span key={tag}>{tag}</span>
+                ))}
+              </div>
+            )}
+
+            <div className="article-modal-actions">
+              <button className="btn primary" onClick={() => toggleSaved(selectedArticle.id)}>
+                {isSaved(selectedArticle.id) ? "Saved" : "Save article"}
+              </button>
+              <button className="btn" onClick={() => giveFeedback(selectedArticle.id, "more")}>
+                More like this
+              </button>
+              <a className="btn" href={selectedArticle.url} target="_blank" rel="noreferrer">
+                Read full story ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       {!showSaved && articles.length < total && (
         <button className="load-more" disabled={loading} onClick={() => loadPage(page + 1)}>
