@@ -39,6 +39,10 @@ def create_summarizer() -> Summarizer:
         summarizer = NVIDIASummarizer()
         model = config.nvidia.model
     elif backend == "groq":
+        if not config.groq.api_key:
+            raise ValueError("GROQ_API_KEY is required when LLM_BACKEND=groq")
+        if not config.groq.model:
+            raise ValueError("GROQ_MODEL is required when LLM_BACKEND=groq")
         summarizer = LLMSummarizer(
             api_key=config.groq.api_key,
             model=config.groq.model,

@@ -34,16 +34,24 @@ def test_llm_summarizer_no_client_without_key():
     assert summarizer.client is None
 
 
+def test_factory_requires_groq_model_when_backend_is_groq(monkeypatch):
+    monkeypatch.setattr("src.summarizer.factory.config.llm.backend", "groq")
+    monkeypatch.setattr("src.summarizer.factory.config.groq.api_key", "gsk-test-key")
+    monkeypatch.setattr("src.summarizer.factory.config.groq.model", None)
+    with pytest.raises(ValueError, match="GROQ_MODEL is required when LLM_BACKEND=groq"):
+        create_summarizer()
+
+
 def test_factory_selects_groq_backend(monkeypatch):
     monkeypatch.setattr("src.summarizer.factory.config.llm.backend", "groq")
     monkeypatch.setattr("src.summarizer.factory.config.groq.api_key", "gsk-test-key")
-    monkeypatch.setattr("src.summarizer.factory.config.groq.model", "llama-3.3-70b-versatile")
+    monkeypatch.setattr("src.summarizer.factory.config.groq.model", "llama-3.1-8b-instant")
     monkeypatch.setattr(
         "src.summarizer.factory.config.groq.base_url", "https://api.groq.com/openai/v1"
     )
     summarizer = create_summarizer()
     assert isinstance(summarizer, LLMSummarizer)
-    assert summarizer.model == "llama-3.3-70b-versatile"
+    assert summarizer.model == "llama-3.1-8b-instant"
     assert str(summarizer.client.base_url) == "https://api.groq.com/openai/v1/"
 
 

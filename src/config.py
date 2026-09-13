@@ -9,9 +9,16 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-def _get_int(name: str, default: int) -> int:
+def _get_env(name: str, default: str | None = None) -> str | None:
     value = os.getenv(name)
-    if value is None or value == "":
+    if value is None or value.strip() == "":
+        return default
+    return value
+
+
+def _get_int(name: str, default: int) -> int:
+    value = _get_env(name)
+    if value is None:
         return default
     try:
         return int(value)
@@ -48,12 +55,16 @@ def _get_bool(name: str, default: bool) -> bool:
 @dataclass
 class DatabaseConfig:
     url: str = field(
-        default_factory=lambda: os.getenv(
+        default_factory=lambda: _get_env(
             "DATABASE_URL",
             "mongodb://localhost:27017/ai_news_aggregator",
         )
+        or "mongodb://localhost:27017/ai_news_aggregator"
     )
-    db_name: str = field(default_factory=lambda: os.getenv("MONGO_DB_NAME", "ai_news_aggregator"))
+    db_name: str = field(
+        default_factory=lambda: _get_env("MONGO_DB_NAME", "ai_news_aggregator")
+        or "ai_news_aggregator"
+    )
 
 
 @dataclass
@@ -96,7 +107,7 @@ class GroqConfig:
     """Groq's chat completions API is OpenAI-compatible, so it reuses LLMSummarizer."""
 
     api_key: Optional[str] = field(default_factory=lambda: os.getenv("GROQ_API_KEY"))
-    model: str = field(default_factory=lambda: os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"))
+    model: Optional[str] = field(default_factory=lambda: os.getenv("GROQ_MODEL"))
     base_url: str = field(
         default_factory=lambda: os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
     )
