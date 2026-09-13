@@ -110,6 +110,17 @@ export interface UserProfile {
   created_at?: string | null;
 }
 
+export interface UserPreference {
+  user_id: string;
+  digest_mode: string;
+  digest_schedule: string;
+  digest_timezone: string;
+  alert_keywords: string[];
+  personalization_enabled: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
 export interface NotificationAttempt {
   id: string;
   digest_id: string;

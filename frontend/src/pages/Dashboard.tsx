@@ -56,6 +56,43 @@ export default function Dashboard() {
       ? (saved as TimezoneKey)
       : "UTC+00";
   });
+  const [alertKeywords, setAlertKeywords] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = window.localStorage.getItem("vector-daily-alert-keywords");
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved) as string[];
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [personalizationEnabled, setPersonalizationEnabled] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const saved = window.localStorage.getItem("vector-daily-personalization-enabled");
+    return saved === null ? true : saved === "true";
+  });
+  const [alertInput, setAlertInput] = useState("");
+
+  const syncPreference = async (
+    nextMode: BriefModeKey,
+    nextSchedule: ScheduleKey,
+    nextTimezone: TimezoneKey,
+    nextKeywords: string[],
+    nextEnabled: boolean,
+  ) => {
+    try {
+      await api.savePreferences({
+        digest_mode: nextMode,
+        digest_schedule: nextSchedule,
+        digest_timezone: nextTimezone,
+        alert_keywords: nextKeywords,
+        personalization_enabled: nextEnabled,
+      });
+    } catch {
+      // Best-effort sync: local storage keeps the UI responsive even if the API request fails.
+    }
+  };
 
   const load = async () => {
     const [h, d, a, i, pipeline, runs] = await Promise.allSettled([
@@ -80,19 +117,56 @@ export default function Dashboard() {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("vector-daily-brief-mode", briefMode);
     }
+    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
   }, [briefMode]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("vector-daily-brief-schedule", schedule);
     }
+    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
   }, [schedule]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("vector-daily-brief-timezone", timezone);
     }
+    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
   }, [timezone]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("vector-daily-alert-keywords", JSON.stringify(alertKeywords));
+    }
+    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
+  }, [alertKeywords]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("vector-daily-personalization-enabled", String(personalizationEnabled));
+    }
+    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
+  }, [personalizationEnabled]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const prefs = await api.preferences();
+        const mapMode = prefs.digest_mode as BriefModeKey;
+        const mapSchedule = prefs.digest_schedule as ScheduleKey;
+        const mapTimezone = prefs.digest_timezone as TimezoneKey;
+        if (["high-signal", "balanced", "deep-dive"].includes(mapMode)) setBriefMode(mapMode);
+        if (["morning", "midday", "evening"].includes(mapSchedule)) setSchedule(mapSchedule);
+        if (["UTC-08", "UTC-05", "UTC+00", "UTC+01", "UTC+05:30", "UTC+09"].includes(mapTimezone)) setTimezone(mapTimezone);
+        if (Array.isArray(prefs.alert_keywords) && prefs.alert_keywords.length > 0) {
+          setAlertKeywords(prefs.alert_keywords);
+        }
+        setPersonalizationEnabled(prefs.personalization_enabled ?? true);
+      } catch {
+        // Ignore server-side preference failures and fall back to local storage values.
+      }
+    })();
+  }, []);
 
   const modeMeta = BRIEF_MODES.find((mode) => mode.key === briefMode) ?? BRIEF_MODES[1];
   const scheduleMeta = BRIEF_SCHEDULES.find((entry) => entry.key === schedule) ?? BRIEF_SCHEDULES[0];
@@ -150,9 +224,20 @@ export default function Dashboard() {
     : [];
 
   const activeInterests = interests.filter((interest) => interest.enabled);
+  const addAlertKeyword = () => {
+    const value = alertInput.trim();
+    if (!value) return;
+    setAlertKeywords((current) => Array.from(new Set([...current, value])));
+    setAlertInput("");
+  };
+
+  const removeAlertKeyword = (keyword: string) => {
+    setAlertKeywords((current) => current.filter((item) => item !== keyword));
+  };
+
   const previewStories = [
     {
-      tag: activeInterests[0]?.name?.toUpperCase() || "AI SIGNAL",
+      tag: (alertKeywords[0] || activeInterests[0]?.name || "AI SIGNAL").toUpperCase(),
       title:
         modeMeta.key === "high-signal"
           ? "The 3 stories most likely to move your day"
@@ -161,13 +246,15 @@ export default function Dashboard() {
           : "The market and product moves worth your attention",
       summary:
         modeMeta.key === "deep-dive"
-          ? "A deeper read on the decisions, launches, and products shaping your cycle, with context on why they matter."
-          : "A concise briefing that highlights the most important updates, how they connect, and what to watch next.",
+          ? `Your alert focus on ${alertKeywords[0] || "AI"} is guiding the deeper read, with context on the decisions and products shaping this cycle.`
+          : `A concise briefing that highlights the most important updates around ${alertKeywords[0] || "your strongest interests"}, and what to watch next.`,
     },
     {
       tag: "WATCHLIST",
       title: "Signals to watch in the next window",
-      summary: "Momentum, regulation, and product reaction are clustered around a few names and themes your feed is already prioritizing.",
+      summary: personalizationEnabled
+        ? `Momentum and product reaction are clustered around ${alertKeywords.length > 0 ? alertKeywords.join(", ") : "the themes you care about most"}.`
+        : "Your feed is still active, but personalization is paused until you re-enable it.",
     },
     {
       tag: "SUMMARY",
@@ -448,9 +535,21 @@ export default function Dashboard() {
             </div>
             <h3 style={{ margin: "6px 0 0", color: "var(--ink)" }}>Why this briefing matches you</h3>
           </div>
-          <div style={{ color: "var(--ink)", fontSize: 13 }}>
-            {modeMeta.label} mode is shaping your current overview.
-          </div>
+          <button
+            type="button"
+            onClick={() => setPersonalizationEnabled((value) => !value)}
+            style={{
+              border: "1px solid rgba(23,37,52,0.2)",
+              background: personalizationEnabled ? "rgba(214,255,63,0.18)" : "rgba(15,23,42,0.06)",
+              color: "#172534",
+              borderRadius: 999,
+              padding: "8px 12px",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {personalizationEnabled ? "Personalization on" : "Personalization off"}
+          </button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 14 }}>
           <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
@@ -465,6 +564,67 @@ export default function Dashboard() {
             <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--ink)" }}>Signal</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8, color: "var(--ink)" }}>{health?.sources_count ?? 0} live sources</div>
           </div>
+        </div>
+      </section>
+
+      <section
+        className="card"
+        style={{
+          marginBottom: 20,
+          padding: 18,
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(236,231,223,0.96))",
+          borderColor: "rgba(23,37,52,0.45)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "var(--muted)" }}>
+              Alert watchlist
+            </div>
+            <h3 style={{ margin: "6px 0 0", color: "var(--ink)" }}>Terms that should trigger faster attention</h3>
+          </div>
+          <div style={{ fontSize: 12, color: "var(--ink)" }}>
+            {alertKeywords.length} tracked terms
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
+          {alertKeywords.length === 0 ? (
+            <div style={{ color: "var(--muted)", fontSize: 13 }}>No watchlist terms yet. Add a keyword to surface items faster.</div>
+          ) : (
+            alertKeywords.map((keyword) => (
+              <span
+                key={keyword}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  borderRadius: 999,
+                  background: "rgba(214,255,63,0.18)",
+                  border: "1px solid rgba(23,37,52,0.18)",
+                  padding: "8px 10px",
+                  color: "#172534",
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {keyword}
+                <button type="button" onClick={() => removeAlertKeyword(keyword)} aria-label={`Remove ${keyword}`} style={{ border: "none", background: "transparent", color: "#172534", cursor: "pointer", fontWeight: 800 }}>×</button>
+              </span>
+            ))
+          )}
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+          <input
+            value={alertInput}
+            onChange={(event) => setAlertInput(event.target.value)}
+            placeholder="Track keywords like policy, energy, AI agents"
+            style={{ flex: 1, minWidth: 220, borderRadius: 12, border: "1px solid rgba(23,37,52,0.2)", padding: "10px 12px", background: "rgba(255,255,255,0.22)", color: "#172534" }}
+          />
+          <button type="button" onClick={addAlertKeyword} style={{ border: "1px solid rgba(23,37,52,0.2)", borderRadius: 12, padding: "10px 14px", background: "rgba(230,91,49,0.1)", color: "#172534", fontWeight: 700, cursor: "pointer" }}>
+            Add keyword
+          </button>
         </div>
       </section>
 

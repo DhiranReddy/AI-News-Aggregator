@@ -10,6 +10,7 @@ import type {
   PipelineRun,
   Source,
   SavedArticle,
+  UserPreference,
   UserProfile,
 } from "./types";
 
@@ -102,6 +103,14 @@ export const api = {
 
   // Digests
   digests: () => request<Digest[]>("/digests?limit=20"),
+
+  // User preferences
+  preferences: () => request<UserPreference>("/preferences"),
+  savePreferences: (prefs: Partial<UserPreference>) =>
+    request<UserPreference>("/preferences", {
+      method: "PUT",
+      body: JSON.stringify(prefs),
+    }),
 
   // Interests (user-scoped)
   interests: () => request<Interest[]>("/interests"),
