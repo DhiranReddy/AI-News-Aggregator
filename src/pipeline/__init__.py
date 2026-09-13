@@ -140,7 +140,20 @@ class _PipelineLock:
         self._acquired = False
 
     def _collection(self):
-        return PipelineRun.get_motor_collection().database[self.COLLECTION]
+        """Return the Mongo collection for the lock, supporting both Beanie APIs."""
+        motor_getter = getattr(PipelineRun, "get_motor_collection", None)
+        if callable(motor_getter):
+            collection = motor_getter()
+            if collection is not None and hasattr(collection, "database"):
+                return collection.database[self.COLLECTION]
+
+        pymongo_getter = getattr(PipelineRun, "get_pymongo_collection", None)
+        if callable(pymongo_getter):
+            collection = pymongo_getter()
+            if collection is not None and hasattr(collection, "database"):
+                return collection.database[self.COLLECTION]
+
+        raise AttributeError("PipelineRun has no supported Mongo collection accessor")
 
     async def acquire(self) -> bool:
         """Try to claim the lock. Returns False if another process holds it."""
