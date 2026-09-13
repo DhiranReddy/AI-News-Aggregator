@@ -221,6 +221,36 @@ class Interest(Document):
         return f"<Interest {self.name}>"
 
 
+class UserPreference(Document):
+    """Per-user briefing settings for digest mode, schedule, timezone and alerts."""
+
+    user_id: str = Field(max_length=128)
+    digest_mode: str = Field(default="balanced", max_length=32)
+    digest_schedule: str = Field(default="morning", max_length=32)
+    digest_timezone: str = Field(default="UTC+00", max_length=32)
+    alert_keywords: list[str] = Field(default_factory=list)
+    personalization_enabled: bool = True
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "user_preferences"
+        use_state_management = True
+        indexes = [IndexModel([("user_id", ASCENDING)], unique=True, name="user_preference_unique")]
+
+    @before_event(Insert)
+    def set_created_at(self):
+        self.created_at = utcnow()
+        self.updated_at = utcnow()
+
+    @before_event(Replace)
+    def set_updated_at(self):
+        self.updated_at = utcnow()
+
+    def __repr__(self) -> str:
+        return f"<UserPreference user={self.user_id} mode={self.digest_mode}>"
+
+
 class Digest(Document):
     """Aggregated digest sent to users."""
 

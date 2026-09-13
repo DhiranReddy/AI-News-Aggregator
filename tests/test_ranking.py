@@ -171,3 +171,20 @@ class TestRanking:
         low = self.engine._calculate_rank_score(self._make_article(), interest_score=0.2)
         high = self.engine._calculate_rank_score(self._make_article(), interest_score=0.9)
         assert high > low
+
+    def test_alert_keywords_boost_personalized_matching(self):
+        """Saved alert keywords should make a relevant article surface even without a direct interest keyword."""
+        self.engine.personalization_enabled = True
+        self.engine.alert_keywords = ["AI agents"]
+        self.engine.interests = [{"name": "Research", "keywords": ["research"]}]
+
+        article = self._make_article(
+            title="AI agents are changing product ops",
+            ai_summary="Teams are testing AI agents in enterprise workflows.",
+            content="AI agents are becoming core workflow tools for teams.",
+        )
+
+        grouped = self.engine.match_articles_to_interests([article])
+
+        assert "Research" in grouped
+        assert grouped["Research"][0]["title"] == article["title"]

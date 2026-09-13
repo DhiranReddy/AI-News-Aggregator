@@ -33,7 +33,16 @@ class AggregationEngine:
 
     def __init__(self):
         self.interests = get_user_interests()
+        self.alert_keywords: list[str] = []
+        self.personalization_enabled = True
         self.min_relevance_score = config.app.min_relevance_score
+
+    def _effective_keywords(self, interest_keywords: list[str]) -> list[str]:
+        """Combine an interest's keywords with the user's alert/watchlist terms."""
+        if not self.personalization_enabled or not self.alert_keywords:
+            return interest_keywords
+        combined = [*interest_keywords, *self.alert_keywords]
+        return list(dict.fromkeys(keyword.strip().lower() for keyword in combined if keyword and keyword.strip()))
 
     async def load_interests(self, user_id: str | None = None) -> list[dict]:
         """Load interests from the database, falling back to YAML config.
@@ -42,6 +51,24 @@ class AggregationEngine:
         otherwise the static YAML ``user_interests`` are used so behavior is unchanged
         when no DB interests exist yet.
         """
+        self.alert_keywords = []
+        self.personalization_enabled = True
+
+        if user_id is not None:
+            try:
+                from src.db.models import UserPreference
+
+                prefs = await UserPreference.find_one({"user_id": str(user_id)})
+                if prefs is not None:
+                    self.personalization_enabled = bool(prefs.personalization_enabled)
+                    self.alert_keywords = [
+                        keyword.strip()
+                        for keyword in (prefs.alert_keywords or [])
+                        if keyword and keyword.strip()
+                    ]
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Could not load user personalization settings: %s", e)
+
         try:
             from src.db.models import Interest
 
@@ -95,7 +122,7 @@ class AggregationEngine:
             best_match: tuple[str, float] | None = None
             for interest in self.interests:
                 name = interest["name"]
-                keywords = [kw.lower() for kw in interest.get("keywords", [])]
+                keywords = self._effective_keywords([kw.lower() for kw in interest.get("keywords", [])])
                 score = self._calculate_interest_score(
                     title_lower,
                     summary_lower,

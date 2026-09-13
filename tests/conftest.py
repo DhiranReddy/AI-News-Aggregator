@@ -25,6 +25,7 @@ from src.db.models import (
     Source,
     User,
     UserNotifierConfig,
+    UserPreference,
 )
 
 
@@ -85,6 +86,7 @@ async def _init_beanie():
             PipelineRun,
             User,
             UserNotifierConfig,
+            UserPreference,
         ],
     )
     yield

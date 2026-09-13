@@ -15,6 +15,7 @@ from src.db.models import (
     Source,
     User,
     UserNotifierConfig,
+    UserPreference,
 )
 
 client: AsyncIOMotorClient | None = None
@@ -39,6 +40,7 @@ async def init_db() -> None:
             PipelineRun,
             User,
             UserNotifierConfig,
+            UserPreference,
         ],
     )
 

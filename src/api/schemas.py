@@ -192,6 +192,35 @@ class InterestResponse(BaseModel):
     updated_at: Optional[str] = None
 
 
+class UserPreferenceResponse(BaseModel):
+    """User-scoped briefing preferences."""
+
+    user_id: str
+    digest_mode: str = "balanced"
+    digest_schedule: str = "morning"
+    digest_timezone: str = "UTC+00"
+    alert_keywords: list[str] = []
+    personalization_enabled: bool = True
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class UserPreferenceUpdate(BaseModel):
+    digest_mode: Optional[str] = Field(None, min_length=1, max_length=32)
+    digest_schedule: Optional[str] = Field(None, min_length=1, max_length=32)
+    digest_timezone: Optional[str] = Field(None, min_length=1, max_length=32)
+    alert_keywords: Optional[list[str]] = Field(None, max_length=20)
+    personalization_enabled: Optional[bool] = None
+
+    @field_validator("alert_keywords")
+    @classmethod
+    def clean_alert_keywords(cls, value: Optional[list[str]]) -> Optional[list[str]]:
+        if value is None:
+            return value
+        cleaned = list(dict.fromkeys(keyword.strip() for keyword in value if keyword and keyword.strip()))
+        return cleaned
+
+
 class InterestCreate(BaseModel):
     """Partial create payload for an interest (frontend sends name/keywords/enabled)."""
 

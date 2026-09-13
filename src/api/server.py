@@ -25,6 +25,7 @@ from src.api.routers import (
     notifier_config,
     notifiers,
     pipeline,
+    preferences,
     saved_articles,
     sources,
 )
@@ -73,6 +74,7 @@ app.include_router(articles.router, prefix=API_PREFIX)
 app.include_router(digests.router, prefix=API_PREFIX)
 app.include_router(interests.router, prefix=API_PREFIX)
 app.include_router(pipeline.router, prefix=API_PREFIX)
+app.include_router(preferences.router, prefix=API_PREFIX)
 app.include_router(saved_articles.router, prefix=API_PREFIX)
 app.include_router(notifiers.router, prefix=API_PREFIX)
 app.include_router(notifier_config.router, prefix=API_PREFIX)
