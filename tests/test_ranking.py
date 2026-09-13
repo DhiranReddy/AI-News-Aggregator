@@ -173,7 +173,9 @@ class TestRanking:
         assert high > low
 
     def test_alert_keywords_boost_personalized_matching(self):
-        """Saved alert keywords should make a relevant article surface even without a direct interest keyword."""
+        """Saved alert keywords should make a relevant article surface even
+        without a direct interest keyword.
+        """
         self.engine.personalization_enabled = True
         self.engine.alert_keywords = ["AI agents"]
         self.engine.interests = [{"name": "Research", "keywords": ["research"]}]

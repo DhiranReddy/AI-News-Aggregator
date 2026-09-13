@@ -217,7 +217,9 @@ class UserPreferenceUpdate(BaseModel):
     def clean_alert_keywords(cls, value: Optional[list[str]]) -> Optional[list[str]]:
         if value is None:
             return value
-        cleaned = list(dict.fromkeys(keyword.strip() for keyword in value if keyword and keyword.strip()))
+        cleaned = list(
+            dict.fromkeys(keyword.strip() for keyword in value if keyword and keyword.strip())
+        )
         return cleaned
 
 

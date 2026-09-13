@@ -42,7 +42,13 @@ class AggregationEngine:
         if not self.personalization_enabled or not self.alert_keywords:
             return interest_keywords
         combined = [*interest_keywords, *self.alert_keywords]
-        return list(dict.fromkeys(keyword.strip().lower() for keyword in combined if keyword and keyword.strip()))
+        return list(
+            dict.fromkeys(
+                keyword.strip().lower()
+                for keyword in combined
+                if keyword and keyword.strip()
+            )
+        )
 
     async def load_interests(self, user_id: str | None = None) -> list[dict]:
         """Load interests from the database, falling back to YAML config.
@@ -122,7 +128,9 @@ class AggregationEngine:
             best_match: tuple[str, float] | None = None
             for interest in self.interests:
                 name = interest["name"]
-                keywords = self._effective_keywords([kw.lower() for kw in interest.get("keywords", [])])
+                keywords = self._effective_keywords(
+                    [kw.lower() for kw in interest.get("keywords", [])]
+                )
                 score = self._calculate_interest_score(
                     title_lower,
                     summary_lower,
