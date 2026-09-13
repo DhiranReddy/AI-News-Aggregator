@@ -16,7 +16,7 @@ import asyncio
 import logging
 import sys
 
-from src.config import config
+from src.config import config, validate_runtime_config
 from src.db.session import close_db
 from src.db.session import init_db as mongo_init_db
 from src.scheduler import NewsScheduler
@@ -142,6 +142,8 @@ async def main() -> None:
     )
 
     args = parser.parse_args()
+
+    validate_runtime_config()
 
     if args.version:
         print(f"Vector Daily v{__version__}")

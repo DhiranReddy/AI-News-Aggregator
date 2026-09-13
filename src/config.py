@@ -40,6 +40,34 @@ def _get_csv(name: str) -> list[str]:
     return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
 
 
+def validate_runtime_config() -> None:
+    """Validate the most important runtime configuration before startup."""
+    backend = (config.llm.backend or "openai").strip().lower()
+
+    if config.db.url is None or not config.db.url.strip():
+        raise ValueError("DATABASE_URL is required and cannot be blank")
+    if config.db.db_name is None or not config.db.db_name.strip():
+        raise ValueError("MONGO_DB_NAME is required and cannot be blank")
+
+    if backend == "groq":
+        if not config.groq.api_key:
+            raise ValueError("GROQ_API_KEY is required when LLM_BACKEND=groq")
+        if not config.groq.model:
+            raise ValueError("GROQ_MODEL is required when LLM_BACKEND=groq")
+    elif backend == "nvidia" and not config.nvidia.api_key:
+        raise ValueError("NVIDIA_API_KEY is required when LLM_BACKEND=nvidia")
+    elif backend in {"openai", "llm"} and not config.llm.api_key:
+        # This is intentionally permissive: some deployments intentionally rely on
+        # alternate backends or self-hosted OpenAI-compatible services that set
+        # environment variables like GROQ_API_KEY or HF_TOKEN instead.
+        return
+
+    supported = {"huggingface", "hf", "openai", "llm", "nvidia", "nim", "groq"}
+    if backend not in supported:
+        supported_list = ", ".join(sorted(supported))
+        raise ValueError(f"Unsupported LLM_BACKEND {backend!r}; expected one of: {supported_list}")
+
+
 def _get_bool(name: str, default: bool) -> bool:
     value = os.getenv(name)
     if value is None or value == "":
@@ -188,3 +216,7 @@ class Config:
 
 # Singleton config instance
 config = Config()
+
+# Validate a few critical settings immediately so bad deployments fail fast and
+# clearly instead of crashing later in a background run.
+validate_runtime_config()

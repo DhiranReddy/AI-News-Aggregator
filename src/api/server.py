@@ -29,7 +29,7 @@ from src.api.routers import (
     saved_articles,
     sources,
 )
-from src.config import config
+from src.config import config, validate_runtime_config
 from src.db.session import close_db, init_db
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,7 @@ API_PREFIX = "/api/v1"
 async def lifespan(app: FastAPI):
     """Initialize the database on startup and clean up on shutdown."""
     logger.info("Starting API server...")
+    validate_runtime_config()
     await init_db()
     try:
         yield
