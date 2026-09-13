@@ -44,9 +44,7 @@ class AggregationEngine:
         combined = [*interest_keywords, *self.alert_keywords]
         return list(
             dict.fromkeys(
-                keyword.strip().lower()
-                for keyword in combined
-                if keyword and keyword.strip()
+                keyword.strip().lower() for keyword in combined if keyword and keyword.strip()
             )
         )
 
