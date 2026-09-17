@@ -4,6 +4,10 @@ Per-user dispatch: the distributor finds every user who has interests
 (or falls back to global YAML interests) and builds digests for each.
 Per-user notifier configs saved via Dispatch UI are used when available;
 otherwise global notifiers are used as a fallback.
+
+Digests are persisted one per topic (the web app lists them), but each
+recipient gets a single briefing per run: all of its topics merged into one
+message instead of one message per topic per channel.
 """
 
 import logging
@@ -60,6 +64,8 @@ class DigestDistributor:
         targets = await self._digest_targets()
         digest_data_list: list[dict] = []
         all_article_ids: set[str] = set()
+        # recipient key (user id, or None for the global channels) -> what to send
+        briefings: dict[str | None, dict] = {}
 
         for target in targets:
             await self.aggregator.load_interests(target["user_id"])
@@ -71,21 +77,27 @@ class DigestDistributor:
             target_digests = self.aggregator.build_digest_data(
                 grouped, top_n=config.app.top_n_articles
             )
-            notifiers = await self._notifiers_for_target(target["user_id"])
+            recipient, notifiers = await self._notifiers_for_target(target["user_id"])
+            briefing = briefings.setdefault(
+                recipient, {"notifiers": notifiers, "digests": [], "digest_ids": []}
+            )
             for digest_data in target_digests:
                 digest_data["user_id"] = target["user_id"]
-                await self._finalize_digest(
-                    digest_data,
-                    send_notifications,
-                    persist_digests,
-                    all_article_ids,
-                    notifiers,
+                digest_id = await self._finalize_digest(
+                    digest_data, persist_digests, all_article_ids
                 )
+                briefing["digests"].append(digest_data)
+                if digest_id:
+                    briefing["digest_ids"].append(digest_id)
             digest_data_list.extend(target_digests)
 
         if not digest_data_list:
             logger.info("No articles matched any configured interests")
             return []
+
+        if send_notifications and persist_digests:
+            for briefing in briefings.values():
+                await self._send_briefing(**briefing)
 
         if mark_digested and all_article_ids:
             await article_repo.mark_as_digested(list(all_article_ids))
@@ -101,12 +113,10 @@ class DigestDistributor:
     async def _finalize_digest(
         self,
         digest_data: dict,
-        send_notifications: bool,
         persist_digests: bool,
         all_ids: set[str],
-        notifiers: list[BaseNotifier],
-    ) -> None:
-        """Persist a single digest and optionally send notifications."""
+    ) -> str | None:
+        """Summarize and persist a single digest; returns its id when persisted."""
         if self.summarizer and hasattr(self.summarizer, "client") and self.summarizer.client:
             try:
                 digest_data["summary"] = strip_markdown_lite(
@@ -118,32 +128,37 @@ class DigestDistributor:
             except Exception as e:  # noqa: BLE001
                 logger.warning("Digest summary generation failed: %s", e)
 
-        digest = None
-        if persist_digests:
-            digest_repo = DigestRepository()
-            digest = await digest_repo.create_digest(
-                title=digest_data["title"],
-                summary=str(digest_data.get("summary") or ""),
-                category=digest_data["category"],
-                article_ids=digest_data["article_ids"],
-                user_id=digest_data.get("user_id"),
-            )
+        if not persist_digests:
+            return None
+        digest = await DigestRepository().create_digest(
+            title=digest_data["title"],
+            summary=str(digest_data.get("summary") or ""),
+            category=digest_data["category"],
+            article_ids=digest_data["article_ids"],
+            user_id=digest_data.get("user_id"),
+        )
+        all_ids.update(digest_data["article_ids"])
+        return str(digest.id)
 
-        if send_notifications and digest is not None:
-            for notifier in notifiers:
-                try:
-                    success, error = await notifier.send_digest(digest_data)
-                    channel = type(notifier).__name__.replace("Notifier", "").lower()
-                    await digest_repo.record_notification_attempt(
-                        str(digest.id), channel, success=success, error=error
-                    )
-                    if success:
-                        await digest_repo.mark_sent(str(digest.id), channel)
-                except Exception as e:  # noqa: BLE001
-                    logger.warning("Notification via %s failed: %s", type(notifier).__name__, e)
-
-        if persist_digests:
-            all_ids.update(digest_data["article_ids"])
+    async def _send_briefing(
+        self, notifiers: list[BaseNotifier], digests: list[dict], digest_ids: list[str]
+    ) -> None:
+        """Send one merged message per channel and log it against every digest in it."""
+        payload = build_briefing(digests, top_n=config.app.top_n_articles)
+        digest_repo = DigestRepository()
+        for notifier in notifiers:
+            channel = type(notifier).__name__.replace("Notifier", "").lower()
+            try:
+                success, error = await notifier.send_digest(payload)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Notification via %s failed: %s", type(notifier).__name__, e)
+                success, error = False, str(e)[:500]
+            for digest_id in digest_ids:
+                await digest_repo.record_notification_attempt(
+                    digest_id, channel, success=success, error=error
+                )
+                if success:
+                    await digest_repo.mark_sent(digest_id, channel)
 
     async def _digest_targets(self) -> list[dict]:
         """Return per-user targets (DB interests) plus the global YAML fallback.
@@ -160,8 +175,11 @@ class DigestDistributor:
         user_ids = sorted({interest.user_id for interest in interests if interest.user_id})
         for uid in user_ids:
             user = await User.get(uid)
-            label = user.email if user else f"user:{uid}"
-            targets.append({"user_id": str(uid), "label": label})
+            if not user:
+                # Interests outlive a deleted account; don't build or send for it.
+                logger.warning("Skipping interests of deleted user %s", uid)
+                continue
+            targets.append({"user_id": str(uid), "label": user.email})
 
         # Global YAML fallback – always included so digests appear even
         # when no user-specific interests have been created yet.
@@ -175,14 +193,50 @@ class DigestDistributor:
 
         return targets
 
-    async def _notifiers_for_target(self, user_id: str | None) -> list[BaseNotifier]:
-        """Return per-user notifiers from Dispatch config, falling back to global."""
-        if user_id is None:
-            return self.notifiers
-        user_notifiers = await get_user_configured_notifiers(user_id)
-        if user_notifiers:
-            return user_notifiers
-        return self.notifiers
+    async def _notifiers_for_target(
+        self, user_id: str | None
+    ) -> tuple[str | None, list[BaseNotifier]]:
+        """Return (recipient key, notifiers): the user's own Dispatch channels,
+        else the global ones under the shared key None so they get one message."""
+        if user_id is not None:
+            user_notifiers = await get_user_configured_notifiers(user_id)
+            if user_notifiers:
+                return user_id, user_notifiers
+        return None, self.notifiers
+
+
+def build_briefing(digests: list[dict], top_n: int) -> dict:
+    """Merge one recipient's digests into a single message payload.
+
+    Topics with the same name (any casing) merge into one section, and a story
+    matched by several topics is listed only under the first one.
+    """
+    sections: dict[str, dict] = {}
+    seen: set[str] = set()
+    for digest in digests:
+        section = sections.setdefault(
+            digest["category"].strip().lower(),
+            {
+                "category": digest["category"],
+                "summary": digest.get("summary") or "",
+                "articles": [],
+            },
+        )
+        for article in digest["articles"]:
+            key = article.get("id") or article.get("url")
+            if key in seen or len(section["articles"]) >= top_n:
+                continue
+            seen.add(key)
+            section["articles"].append(article)
+
+    kept = [section for section in sections.values() if section["articles"]]
+    stories = sum(len(section["articles"]) for section in kept)
+    topics = [section["category"] for section in kept]
+    shown = ", ".join(topics[:2]) + (f" +{len(topics) - 2} more" if len(topics) > 2 else "")
+    return {
+        "title": f"Vector Daily · {stories} {'story' if stories == 1 else 'stories'} on {shown}",
+        "sections": kept,
+    }
 
 
 async def _to_article_dict(article) -> dict:
@@ -204,6 +258,7 @@ async def _to_article_dict(article) -> dict:
         "ai_summary": article.ai_summary,
         "ai_categories": article.ai_categories,
         "relevance_score": article.relevance_score,
+        "is_fallback": article.ai_summary_fallback,
         "feedback_score": article.feedback_score,
         "source_name": source_name,
         "source_categories": source.categories if source else [],

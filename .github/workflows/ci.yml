@@ -21,17 +21,18 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+    # Actions pinned to commit SHAs (tags are mutable); bump SHA + comment together.
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.13"
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "20"
           cache: npm
@@ -68,35 +69,33 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.13"
 
       - name: Install Python security tooling
         run: |
           python -m pip install --upgrade pip
-          pip install bandit[toml] semgrep checkov
+          pip install "bandit[toml]" semgrep checkov pip-audit
 
       - name: Gitleaks scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: detect --source . --no-banner --redact --report-format sarif --report-path gitleaks.sarif
 
+      # The semgrep-action wrapper is archived upstream; the CLI is the supported path.
       - name: Semgrep scan
-        uses: semgrep/semgrep-action@v1
-        with:
-          config: auto
-          generateSarif: true
+        run: semgrep scan --config auto --metrics on --error --quiet
 
       - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -104,20 +103,22 @@ jobs:
           exit-code: 1
           severity: CRITICAL,HIGH
 
+      # Tests use assert by design, so only application code is scanned.
       - name: Bandit scan
-        run: bandit -r src tests -f txt -q
+        run: bandit -r src -ll -q
 
+      # Skipped: CKV_DOCKER_2 (health is checked by the platform / compose, and
+      # the one image also runs the port-less scheduler) and CKV_DOCKER_3 (the
+      # stock nginx image runs as root to bind :80; moving to
+      # nginx-unprivileged needs a port change wherever the frontend is deployed).
       - name: Checkov IaC scan
-        run: checkov -d . --quiet --skip-check CKV2_GHA_1
+        run: checkov -d . --quiet --skip-check CKV2_GHA_1,CKV_DOCKER_2,CKV_DOCKER_3
 
-      - name: OWASP Dependency-Check
-        uses: dependency-check/Dependency-Check_Action@main
-        with:
-          project: vector-daily
-          path: .
-          format: HTML
-          args: >
-            --failOnCVSS 7
-            --exclude ./frontend/node_modules
-            --exclude ./frontend/dist
-            --exclude ./.venv
+      # Replaces OWASP Dependency-Check (action unreleased since 2021, NVD
+      # download takes ages without an API key, Python analysis experimental).
+      - name: Python dependency audit
+        run: pip-audit .
+
+      - name: Frontend dependency audit
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high

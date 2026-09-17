@@ -112,6 +112,7 @@ class ArticleSummarizer:
                 ai_summary=result["ai_summary"],
                 ai_categories=result["ai_categories"],
                 relevance_score=result["relevance_score"],
+                is_fallback=bool(result.get("is_fallback", False)),
             )
             return {"success": True, "is_fallback": bool(result.get("is_fallback", False))}
         except Exception as e:  # noqa: BLE001

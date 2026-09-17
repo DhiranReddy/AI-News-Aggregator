@@ -1,4 +1,9 @@
-"""Seed development data for the local AI news aggregator UI."""
+"""Seed development data for the local AI news aggregator UI.
+
+Refuses to run against a non-local DATABASE_URL (e.g. Atlas) unless
+--allow-remote is passed, so demo users and fake notifier settings never
+leak into a real deployment.
+"""
 
 from __future__ import annotations
 
@@ -6,12 +11,14 @@ import asyncio
 import sys
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.api.routers.auth import _hash_password  # noqa: E402
+from src.config import config  # noqa: E402
 from src.db.models import (  # noqa: E402
     Article,
     Digest,
@@ -27,6 +34,14 @@ from src.db.session import close_db, init_db  # noqa: E402
 
 DEMO_EMAIL = "demo@signal.ai"
 DEMO_PASSWORD = "password123"
+LOCAL_DB_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def is_local_db(url: str) -> bool:
+    """True only for plain mongodb:// URLs whose every host is this machine."""
+    parts = urlsplit(url)
+    hosts = [h.rsplit(":", 1)[0].strip("[]") for h in parts.netloc.rsplit("@", 1)[-1].split(",")]
+    return parts.scheme == "mongodb" and all(host in LOCAL_DB_HOSTS for host in hosts)
 
 
 async def upsert_user() -> User:
@@ -269,6 +284,11 @@ async def upsert_pipeline_run() -> None:
 
 
 async def main() -> None:
+    if not is_local_db(config.db.url) and "--allow-remote" not in sys.argv:
+        sys.exit(
+            "Refusing to seed demo data into a non-local database. "
+            "Point DATABASE_URL at localhost, or pass --allow-remote if you really mean it."
+        )
     await init_db()
     try:
         user = await upsert_user()

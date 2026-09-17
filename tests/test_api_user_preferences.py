@@ -15,8 +15,6 @@ async def test_user_preferences_are_saved_and_loaded(api_client):
         headers=headers,
         json={
             "digest_mode": "high-signal",
-            "digest_schedule": "evening",
-            "digest_timezone": "UTC+09",
             "alert_keywords": ["AI agents", "policy"],
             "personalization_enabled": True,
         },
@@ -24,8 +22,6 @@ async def test_user_preferences_are_saved_and_loaded(api_client):
     assert response.status_code == 200
     body = response.json()
     assert body["digest_mode"] == "high-signal"
-    assert body["digest_schedule"] == "evening"
-    assert body["digest_timezone"] == "UTC+09"
     assert body["alert_keywords"] == ["AI agents", "policy"]
     assert body["personalization_enabled"] is True
 
@@ -33,6 +29,4 @@ async def test_user_preferences_are_saved_and_loaded(api_client):
     assert get_response.status_code == 200
     loaded = get_response.json()
     assert loaded["digest_mode"] == "high-signal"
-    assert loaded["digest_schedule"] == "evening"
-    assert loaded["digest_timezone"] == "UTC+09"
     assert loaded["alert_keywords"] == ["AI agents", "policy"]

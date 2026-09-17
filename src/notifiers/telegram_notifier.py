@@ -7,7 +7,7 @@ from typing import Optional
 import httpx
 
 from src.config import config
-from src.notifiers.base import BaseNotifier, strip_html
+from src.notifiers.base import BaseNotifier, digest_sections, strip_html
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
@@ -77,44 +77,39 @@ class TelegramNotifier(BaseNotifier):
         return await client.post(url, json=payload)
 
     def _build_messages(self, digest_data: dict) -> list[str]:
-        """Build one or more formatted Telegram messages from digest data."""
-        category = self._escape(digest_data.get("category", "News"))
-        summary = self._escape(digest_data.get("summary", ""))
-        articles = digest_data.get("articles", [])
-
-        lines = [
-            f"<b>News: {category}</b>",
-        ]
-        if summary:
-            lines.append(f"<i>{self._truncate(summary, 700)}</i>")
-
-        lines.extend(
-            [
-                "",
-                "<b>Top Articles:</b>",
-                "",
-            ]
-        )
+        """Build one or more formatted Telegram messages from a digest or briefing."""
+        sections = digest_sections(digest_data)
+        stories = sum(len(section.get("articles", [])) for section in sections)
 
         messages: list[str] = []
-        current = "\n".join(lines)
+        current = "<b>Vector Daily</b>"
+        if stories:
+            current += f" · {stories} {'story' if stories == 1 else 'stories'}"
 
-        for i, article in enumerate(articles[:10], 1):
-            title = self._escape(article.get("title", "No title"))
-            url = self._escape_url(article.get("url", "#"))
-            source = self._escape(article.get("source_name", "Unknown"))
-            ai_summary = self._escape(article.get("ai_summary", ""))
+        for section in sections:
+            header = [f"\n<b>{self._escape(section.get('category') or 'News')}</b>"]
+            summary = self._escape(section.get("summary", ""))
+            if summary:
+                header.append(f"<i>{self._truncate(summary, 700)}</i>")
+            current = self._append_or_split(current, "\n".join(header) + "\n", messages)
 
-            article_lines = [
-                f'{i}. <a href="{url}">{self._truncate(title, 160)}</a>',
-                f"   <i>{self._truncate(source, 120)}</i>",
-            ]
-            if ai_summary:
-                article_lines.append(f"   {self._truncate(ai_summary, 900)}")
-            article_lines.append(f'   <a href="{url}">Read full article →</a>')
-            article_lines.append("")
+            for i, article in enumerate(section.get("articles", [])[:10], 1):
+                title = self._escape(article.get("title", "No title"))
+                url = self._escape_url(article.get("url", "#"))
+                source = self._escape(article.get("source_name", "Unknown"))
+                ai_summary = self._escape(article.get("ai_summary", ""))
 
-            current = self._append_or_split(current, "\n".join(article_lines), messages)
+                article_lines = [
+                    f'{i}. <a href="{url}">{self._truncate(title, 160)}</a>',
+                    f"   <i>{self._truncate(source, 120)}</i>",
+                ]
+                if ai_summary:
+                    # Short excerpt: a whole run's briefing should read like a chat, not a wall.
+                    article_lines.append(f"   {self._truncate(ai_summary, 300)}")
+                article_lines.append(f'   <a href="{url}">Read full article →</a>')
+                article_lines.append("")
+
+                current = self._append_or_split(current, "\n".join(article_lines), messages)
 
         current = self._append_or_split(current, "<i>Curated by Vector Daily</i>", messages)
         if current:

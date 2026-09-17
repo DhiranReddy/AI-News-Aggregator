@@ -5,28 +5,11 @@ import { formatRelativeTime, titleCase } from "../format";
 import type { Article, Digest, Health, Interest, PipelineRun, PipelineStatus } from "../types";
 
 type BriefModeKey = "high-signal" | "balanced" | "deep-dive";
-type ScheduleKey = "morning" | "midday" | "evening";
-type TimezoneKey = "UTC-08" | "UTC-05" | "UTC+00" | "UTC+01" | "UTC+05:30" | "UTC+09";
 
 const BRIEF_MODES: Array<{ key: BriefModeKey; label: string; summary: string; accent: string }> = [
   { key: "high-signal", label: "High signal", summary: "Fast read, top stories only.", accent: "#d6ff3f" },
   { key: "balanced", label: "Balanced", summary: "The day’s best mix of headline and context.", accent: "#7dd3fc" },
   { key: "deep-dive", label: "Deep dive", summary: "More context, fewer but richer stories.", accent: "#7dd3fc" },
-];
-
-const BRIEF_SCHEDULES: Array<{ key: ScheduleKey; label: string; time: string; summary: string; accent: string }> = [
-  { key: "morning", label: "Morning brief", time: "7:30 AM", summary: "Before the day starts, with the most important moves highlighted.", accent: "#d6ff3f" },
-  { key: "midday", label: "Midday brief", time: "12:30 PM", summary: "A quick reset for the lunch-hour fast scan.", accent: "#7dd3fc" },
-  { key: "evening", label: "Evening brief", time: "6:45 PM", summary: "A calmer recap of what changed while you were away.", accent: "#7dd3fc" },
-];
-
-const TIMEZONES: Array<{ key: TimezoneKey; label: string; offset: string }> = [
-  { key: "UTC-08", label: "Pacific Time", offset: "UTC-08:00" },
-  { key: "UTC-05", label: "Eastern Time", offset: "UTC-05:00" },
-  { key: "UTC+00", label: "London", offset: "UTC+00:00" },
-  { key: "UTC+01", label: "Berlin", offset: "UTC+01:00" },
-  { key: "UTC+05:30", label: "India", offset: "UTC+05:30" },
-  { key: "UTC+09", label: "Tokyo", offset: "UTC+09:00" },
 ];
 
 export default function Dashboard() {
@@ -43,18 +26,6 @@ export default function Dashboard() {
     if (typeof window === "undefined") return "balanced";
     const saved = window.localStorage.getItem("vector-daily-brief-mode");
     return saved && ["high-signal", "balanced", "deep-dive"].includes(saved) ? (saved as BriefModeKey) : "balanced";
-  });
-  const [schedule, setSchedule] = useState<ScheduleKey>(() => {
-    if (typeof window === "undefined") return "morning";
-    const saved = window.localStorage.getItem("vector-daily-brief-schedule");
-    return saved && ["morning", "midday", "evening"].includes(saved) ? (saved as ScheduleKey) : "morning";
-  });
-  const [timezone, setTimezone] = useState<TimezoneKey>(() => {
-    if (typeof window === "undefined") return "UTC+00";
-    const saved = window.localStorage.getItem("vector-daily-brief-timezone");
-    return saved && ["UTC-08", "UTC-05", "UTC+00", "UTC+01", "UTC+05:30", "UTC+09"].includes(saved)
-      ? (saved as TimezoneKey)
-      : "UTC+00";
   });
   const [alertKeywords, setAlertKeywords] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -76,16 +47,12 @@ export default function Dashboard() {
 
   const syncPreference = async (
     nextMode: BriefModeKey,
-    nextSchedule: ScheduleKey,
-    nextTimezone: TimezoneKey,
     nextKeywords: string[],
     nextEnabled: boolean,
   ) => {
     try {
       await api.savePreferences({
         digest_mode: nextMode,
-        digest_schedule: nextSchedule,
-        digest_timezone: nextTimezone,
         alert_keywords: nextKeywords,
         personalization_enabled: nextEnabled,
       });
@@ -117,35 +84,21 @@ export default function Dashboard() {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("vector-daily-brief-mode", briefMode);
     }
-    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
+    void syncPreference(briefMode, alertKeywords, personalizationEnabled);
   }, [briefMode]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("vector-daily-brief-schedule", schedule);
-    }
-    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
-  }, [schedule]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("vector-daily-brief-timezone", timezone);
-    }
-    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
-  }, [timezone]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("vector-daily-alert-keywords", JSON.stringify(alertKeywords));
     }
-    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
+    void syncPreference(briefMode, alertKeywords, personalizationEnabled);
   }, [alertKeywords]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("vector-daily-personalization-enabled", String(personalizationEnabled));
     }
-    void syncPreference(briefMode, schedule, timezone, alertKeywords, personalizationEnabled);
+    void syncPreference(briefMode, alertKeywords, personalizationEnabled);
   }, [personalizationEnabled]);
 
   useEffect(() => {
@@ -153,11 +106,7 @@ export default function Dashboard() {
       try {
         const prefs = await api.preferences();
         const mapMode = prefs.digest_mode as BriefModeKey;
-        const mapSchedule = prefs.digest_schedule as ScheduleKey;
-        const mapTimezone = prefs.digest_timezone as TimezoneKey;
         if (["high-signal", "balanced", "deep-dive"].includes(mapMode)) setBriefMode(mapMode);
-        if (["morning", "midday", "evening"].includes(mapSchedule)) setSchedule(mapSchedule);
-        if (["UTC-08", "UTC-05", "UTC+00", "UTC+01", "UTC+05:30", "UTC+09"].includes(mapTimezone)) setTimezone(mapTimezone);
         if (Array.isArray(prefs.alert_keywords) && prefs.alert_keywords.length > 0) {
           setAlertKeywords(prefs.alert_keywords);
         }
@@ -169,9 +118,6 @@ export default function Dashboard() {
   }, []);
 
   const modeMeta = BRIEF_MODES.find((mode) => mode.key === briefMode) ?? BRIEF_MODES[1];
-  const scheduleMeta = BRIEF_SCHEDULES.find((entry) => entry.key === schedule) ?? BRIEF_SCHEDULES[0];
-  const timezoneMeta = TIMEZONES.find((entry) => entry.key === timezone) ?? TIMEZONES[2];
-  const deliveryTime = scheduleMeta.time;
 
   const addInterest = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -259,7 +205,7 @@ export default function Dashboard() {
     {
       tag: "SUMMARY",
       title: "What to keep in mind before lunch",
-      summary: `Your ${scheduleMeta.label.toLowerCase()} brief is tuned to surface the strongest shifts without overwhelming the rest of your day.`,
+      summary: "Your brief is tuned to surface the strongest shifts without overwhelming the rest of your day.",
     },
   ];
   const totalFetched = latestRun?.fetched_articles || 0;
@@ -283,12 +229,6 @@ export default function Dashboard() {
       value: Math.min(98, 28 + totalDigests * 14 + (latestRun ? 8 : 0)),
       summary: totalDigests > 0 ? `${totalDigests} digests generated` : "Awaiting your first scan",
       accent: "#7dd3fc",
-    },
-    {
-      label: "Timing",
-      value: Math.min(92, 52 + (schedule === "morning" ? 18 : schedule === "midday" ? 12 : 8)),
-      summary: `${scheduleMeta.label} · ${timezoneMeta.label}`,
-      accent: "#86efac",
     },
   ];
 
@@ -659,51 +599,6 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          borderColor: "rgba(23,37,52,0.45)",
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: "#364a5d" }}>
-              Smart schedule
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>
-              {scheduleMeta.label}
-            </div>
-          </div>
-          <div style={{ fontSize: 12, color: "#172534", maxWidth: 420 }}>
-            {scheduleMeta.summary}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
-          {BRIEF_SCHEDULES.map((entry) => (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => setSchedule(entry.key)}
-              style={{
-                border: schedule === entry.key ? `1px solid ${entry.accent}` : "1px solid rgba(148,163,184,0.25)",
-                background: schedule === entry.key ? "rgba(230,91,49,0.08)" : "rgba(255,255,255,0.2)",
-                color: "#172534",
-                borderRadius: 999,
-                padding: "8px 12px",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-            >
-              {entry.label} · {entry.time}
-            </button>
-          ))}
-        </div>
-      </section>
-
       <section className="card" style={{ marginBottom: 20, padding: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
@@ -711,9 +606,6 @@ export default function Dashboard() {
               Brief preview
             </div>
             <h3 style={{ margin: "6px 0 0" }}>What your next digest will emphasize</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>
-            {scheduleMeta.label} · {scheduleMeta.time}
           </div>
         </div>
 
@@ -735,61 +627,6 @@ export default function Dashboard() {
               <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5 }}>{story.summary}</p>
             </div>
           ))}
-        </div>
-      </section>
-
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Delivery window
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>When your briefing should land</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>
-            {timezoneMeta.label} · {deliveryTime}
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
-          <div style={{ border: "1px solid rgba(23,37,52,0.15)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#364a5d" }}>Time zone</div>
-            <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {TIMEZONES.map((entry) => (
-                <button
-                  key={entry.key}
-                  type="button"
-                  onClick={() => setTimezone(entry.key)}
-                  style={{
-                    border: timezone === entry.key ? "1px solid #7dd3fc" : "1px solid rgba(148,163,184,0.25)",
-                    background: timezone === entry.key ? "rgba(230,91,49,0.08)" : "rgba(255,255,255,0.2)",
-                    color: "#172534",
-                    borderRadius: 999,
-                    padding: "7px 10px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  {entry.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ border: "1px solid rgba(23,37,52,0.15)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#364a5d" }}>Quick summary</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>{scheduleMeta.label}</div>
-            <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5 }}>
-              Your digest is configured for {scheduleMeta.time} in {timezoneMeta.label}. This keeps the brief aligned to your working rhythm.
-            </p>
-          </div>
         </div>
       </section>
 

@@ -31,6 +31,18 @@ from src.summarizer.factory import create_summarizer
 logger = logging.getLogger(__name__)
 
 
+def ai_summaries_failed(summary_result: dict) -> bool:
+    """True when no article got a real AI summary.
+
+    A retired model, bad key or empty quota doesn't raise: the summarizer
+    quietly degrades to plain-text excerpts. A few short articles fall back
+    legitimately, so only flag it once there are enough articles to be sure.
+    """
+    attempted = summary_result["success_count"] + summary_result["failure_count"]
+    ai_summaries = summary_result["success_count"] - summary_result["fallback_count"]
+    return attempted >= 3 and ai_summaries == 0
+
+
 class PipelineRunLog:
     """In-memory observability record for a single pipeline cycle.
 
@@ -248,8 +260,9 @@ class NewsPipeline:
             log.summarized_articles = summary_result["success_count"]
             log.summarizer_failures = summary_result["failure_count"]
             log.fallback_summaries = summary_result["fallback_count"]
+            summaries_down = ai_summaries_failed(summary_result)
 
-            # 4. Aggregate into digests
+            # 4. Aggregate into digests (still sent: plain-text summaries beat nothing)
             digests = await self.distributor.run(send_notifications=True)
             log.digests_created = len(digests)
 
@@ -258,12 +271,18 @@ class NewsPipeline:
                 f"Pipeline completed: {log.fetched_articles} articles, "
                 f"{log.digests_created} digests"
             )
+            if summaries_down:
+                log.message += " — AI summaries unavailable, every article fell back to plain text"
+                logger.error(
+                    "No AI summaries this run: check LLM_BACKEND, the model name and the API key."
+                )
             log.finished_at = datetime.now(timezone.utc)
             await log.persist()
             logger.info(log.message)
             return {
                 "fetched_articles": log.fetched_articles,
                 "digests_created": log.digests_created,
+                "ai_summaries_failed": summaries_down,
                 "run_id": log.run_id or "",
             }
 
