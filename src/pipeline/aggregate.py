@@ -31,6 +31,8 @@ class DigestDistributor:
         self.aggregator = aggregator
         self.summarizer = summarizer
         self.notifiers = notifiers
+        # "channel: error" for every send that failed in the latest run().
+        self.delivery_failures: list[str] = []
 
     async def run(
         self,
@@ -44,6 +46,7 @@ class DigestDistributor:
         YAML-defined interests so that articles matching global topics
         are never left undigested.
         """
+        self.delivery_failures = []
         if send_notifications and not self.notifiers:
             logger.info("No global notifiers configured; creating in-app digests only")
 
@@ -153,6 +156,8 @@ class DigestDistributor:
             except Exception as e:  # noqa: BLE001
                 logger.warning("Notification via %s failed: %s", type(notifier).__name__, e)
                 success, error = False, str(e)[:500]
+            if not success:
+                self.delivery_failures.append(f"{channel}: {error or 'unknown error'}")
             for digest_id in digest_ids:
                 await digest_repo.record_notification_attempt(
                     digest_id, channel, success=success, error=error

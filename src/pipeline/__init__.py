@@ -276,6 +276,10 @@ class NewsPipeline:
                 logger.error(
                     "No AI summaries this run: check LLM_BACKEND, the model name and the API key."
                 )
+            failed_sends = self.distributor.delivery_failures
+            if failed_sends:
+                log.message += f" — {len(failed_sends)} deliveries failed"
+                logger.error("Deliveries failed: %s", "; ".join(failed_sends))
             log.finished_at = datetime.now(timezone.utc)
             await log.persist()
             logger.info(log.message)
@@ -283,6 +287,7 @@ class NewsPipeline:
                 "fetched_articles": log.fetched_articles,
                 "digests_created": log.digests_created,
                 "ai_summaries_failed": summaries_down,
+                "delivery_failures": len(failed_sends),
                 "run_id": log.run_id or "",
             }
 

@@ -1,5 +1,10 @@
 # Sources Configuration
 # Each source has a name, type (rss, youtube), url, categories/topics
+#
+# Sources are copied into the database by URL on every run. Deleting an entry
+# or changing its URL does NOT disable the old database copy — turn that off on
+# the Sources page, or it keeps being fetched. Broken feeds show there too:
+# 5 failed runs in a row mark a source unhealthy and it is skipped.
 
 sources:
   # RSS Feeds - Tech News
@@ -42,13 +47,13 @@ sources:
   # RSS Feeds - AI / ML Specific
   - name: OpenAI Blog
     type: rss
-    url: https://openai.com/blog/rss.xml
+    url: https://openai.com/news/rss.xml
     categories: [ai, research]
     enabled: true
 
-  - name: Google AI Blog
+  - name: Google Research Blog
     type: rss
-    url: https://ai.googleblog.com/feeds/posts/default
+    url: https://research.google/blog/rss/
     categories: [ai, research]
     enabled: true
 
@@ -65,12 +70,6 @@ sources:
     enabled: true
 
   # RSS Feeds - World News
-  - name: Reuters Tech
-    type: rss
-    url: https://www.reuters.com/technology/arc/outboundfeeds/newsletter-headline/?outputType=xml
-    categories: [tech, business]
-    enabled: true
-
   - name: BBC News Technology
     type: rss
     url: https://feeds.bbci.co.uk/news/technology/rss.xml
@@ -104,7 +103,7 @@ sources:
 
   - name: "YouTube - Y Combinator"
     type: rss
-    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCcefcZRL2sbA7TCh2sRne2A
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCcefcZRL2oaA_uBNeo5UOWg
     categories: [startups, tech, business]
     enabled: true
 

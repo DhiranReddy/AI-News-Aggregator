@@ -28,6 +28,21 @@ RETRYABLE_EXCEPTIONS = (
 )
 
 
+def is_transient_error(exc: BaseException) -> bool:
+    """Retry network failures and 5xx/429 responses; skip permanent 4xx errors.
+
+    One HTTP error class (httpx's HTTPStatusError, huggingface_hub's
+    HfHubHTTPError) covers every status code, so exception *type* alone can't
+    tell a moved feed or bad model (404/400) — which won't succeed no matter
+    how many times we retry — apart from a genuinely transient 429/5xx.
+    """
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    if status is not None:
+        return status >= 500 or status == 429
+    return isinstance(exc, RETRYABLE_EXCEPTIONS)
+
+
 def async_retry(
     max_attempts: int = 3,
     min_wait: float = 1.0,

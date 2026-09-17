@@ -7,8 +7,8 @@ import httpx
 from bs4 import BeautifulSoup
 
 from src.fetchers.base import BaseFetcher, FetchedItem
-from src.fetchers.url_safety import assert_public_http_url
-from src.retry import async_retry
+from src.fetchers.url_safety import get_public
+from src.retry import async_retry, is_transient_error
 
 logger = logging.getLogger(__name__)
 
@@ -16,33 +16,25 @@ logger = logging.getLogger(__name__)
 class WebFetcher(BaseFetcher):
     """Fetch content from websites by scraping with BeautifulSoup."""
 
-    @async_retry(max_attempts=3, min_wait=2.0, max_wait=20.0)
+    @async_retry(max_attempts=3, min_wait=2.0, max_wait=20.0, should_retry=is_transient_error)
     async def fetch(self) -> list[FetchedItem]:
-        """Fetch the webpage, extract article links, and return normalized items."""
-        try:
-            await assert_public_http_url(self.source_url)
-            # A public source could otherwise redirect into a private network.
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
-                response = await client.get(
-                    self.source_url,
-                    headers={
-                        "User-Agent": (
-                            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                            "AppleWebKit/537.36 (KHTML, like Gecko) "
-                            "Chrome/120.0.0.0 Safari/537.36"
-                        )
-                    },
-                )
-                response.raise_for_status()
-        except httpx.TimeoutException:
-            logger.error("Timeout fetching web source %s", self.source_url)
-            return []
-        except httpx.HTTPStatusError as e:
-            logger.error("HTTP error fetching web source %s: %s", self.source_url, e)
-            return []
-        except Exception as e:
-            logger.error("Failed to fetch web source %s: %s", self.source_url, e)
-            return []
+        """Fetch the webpage, extract article links, and return normalized items.
+
+        Download failures raise so the fetch stage records them as source health.
+        """
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await get_public(
+                client,
+                self.source_url,
+                headers={
+                    "User-Agent": (
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) "
+                        "Chrome/120.0.0.0 Safari/537.36"
+                    )
+                },
+            )
+            response.raise_for_status()
 
         soup = BeautifulSoup(response.text, "html.parser")
         items: list[FetchedItem] = []

@@ -169,20 +169,25 @@ class TestRSSParser:
 class TestRSSFetchFailure:
     """Test error handling when the HTTP request fails."""
 
+    @patch("src.fetchers.url_safety.assert_public_http_url", new=AsyncMock())
     @patch("src.fetchers.rss_fetcher.httpx.AsyncClient")
-    async def test_fetch_returns_empty_on_http_error(self, mock_client_class):
+    async def test_fetch_raises_on_http_error(self, mock_client_class):
+        # Must propagate: the fetch stage turns it into source health. Swallowing
+        # it made dead feeds (404, 401) look like "no new items" for months.
         mock_client = AsyncMock()
         mock_client_class.return_value.__aenter__.return_value = mock_client
-        mock_client.get.side_effect = Exception("Connection error")
+        mock_client.get.side_effect = RuntimeError("Connection error")
 
         fetcher = RSSFetcher("Broken Source", "https://example.com/broken")
-        items = await fetcher.fetch()
-        assert items == []
+        with pytest.raises(RuntimeError):
+            await fetcher.fetch()
 
+    @patch("src.fetchers.url_safety.assert_public_http_url", new=AsyncMock())
     @patch("src.fetchers.rss_fetcher.httpx.AsyncClient")
     async def test_fetch_returns_empty_on_bad_xml(self, mock_client_class):
         mock_response = MagicMock()
         mock_response.content = b"not xml at all"
+        mock_response.is_redirect = False
         mock_response.raise_for_status.return_value = None
 
         mock_client = AsyncMock()
