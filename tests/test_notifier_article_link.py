@@ -68,3 +68,21 @@ def test_email_shows_link_after_summary():
     )
     assert "Read full article" in html
     assert link_i > summary_i
+
+
+def test_email_escapes_feed_text_and_drops_unsafe_links():
+    digest = {
+        "category": "AI",
+        "articles": [
+            {
+                "title": 'Fish & "chips" &lt;script&gt;alert(1)&lt;/script&gt;',
+                "url": "javascript:alert(1)",
+                "image_url": "javascript:alert(2)",
+                "ai_summary": "Summary",
+            }
+        ],
+    }
+    html = EmailNotifier()._build_html(digest)
+    assert "<script>" not in html
+    assert "javascript:" not in html
+    assert "Fish &amp; &quot;chips&quot; &lt;script&gt;" in html

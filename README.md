@@ -75,7 +75,7 @@ NVIDIA_MODEL=meta/llama-3.3-70b-instruct
 
 # Groq (OpenAI-compatible API)
 GROQ_API_KEY=gsk-your-token-here
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=openai/gpt-oss-120b
 
 # Pipeline controls
 FETCH_INTERVAL_MINUTES=360
