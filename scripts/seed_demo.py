@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.api.routers.auth import _hash_password  # noqa: E402
+from src.api.routers.auth import _hash_password, _hash_token  # noqa: E402
 from src.config import config  # noqa: E402
 from src.db.models import (  # noqa: E402
     Article,
@@ -56,7 +56,7 @@ async def upsert_user() -> User:
         email=DEMO_EMAIL,
         name="Demo Operator",
         password_hash=_hash_password(DEMO_PASSWORD),
-        api_token="antok_demo_development_token_change_me",
+        api_token=_hash_token("antok_demo_development_token_change_me"),
     )
     await user.insert()
     return user

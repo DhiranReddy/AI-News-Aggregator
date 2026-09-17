@@ -353,13 +353,15 @@ The app is then reachable at `http://localhost/` (nginx on port 80). Put it behi
 
 Operational routes for sources, pipeline runs, source health, and global notifier configuration require an account whose email appears in `ADMIN_EMAILS`. This setting intentionally fails closed when no administrator is configured.
 
-## Pre-configured Sources (20)
+Sign-up is open only until the first account exists (that's you). After that, only addresses in `ADMIN_EMAILS` or `ALLOWED_EMAILS` can register, so someone who finds your public URL can't create an account that receives digests through your notification channels. API tokens are stored as SHA-256 hashes, never in plain text.
 
-The aggregator comes with 20 pre-configured sources:
+## Pre-configured Sources (19)
+
+The aggregator comes with 19 pre-configured sources:
 
 - **Tech News**: TechCrunch, The Verge, Ars Technica, Wired, Hacker News
-- **AI/ML**: OpenAI Blog, Google AI Blog, DeepMind, Machine Learning Mastery
-- **World**: Reuters Tech, BBC Technology, CNBC Tech
+- **AI/ML**: OpenAI Blog, Google Research Blog, DeepMind, Machine Learning Mastery
+- **World**: BBC Technology, CNBC Tech
 - **YouTube**: MKBHD, Fireship, Two Minute Papers, Y Combinator, NetworkChuck
 - **Dev**: Dev.to, Daring Fireball, MIT Technology Review
 

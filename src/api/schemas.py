@@ -295,7 +295,7 @@ class UserResponse(BaseModel):
     id: str
     email: str
     name: str
-    api_token: str
+    api_token: Optional[str] = None  # only returned at sign-up and login
     created_at: Optional[str] = None
 
 
