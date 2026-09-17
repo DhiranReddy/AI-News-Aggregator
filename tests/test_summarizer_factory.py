@@ -69,3 +69,13 @@ def test_factory_rejects_unsupported_backend(monkeypatch):
     monkeypatch.setattr("src.summarizer.factory.config.llm.backend", "not-a-real-backend")
     with pytest.raises(ValueError, match="Unsupported LLM_BACKEND"):
         create_summarizer()
+
+
+def test_factory_uses_low_reasoning_effort_for_groq_gpt_oss(monkeypatch):
+    monkeypatch.setattr("src.summarizer.factory.config.llm.backend", "groq")
+    monkeypatch.setattr("src.summarizer.factory.config.groq.api_key", "gsk-test-key")
+    monkeypatch.setattr("src.summarizer.factory.config.groq.model", "openai/gpt-oss-120b")
+    assert create_summarizer().extra_body == {"reasoning_effort": "low"}
+
+    monkeypatch.setattr("src.summarizer.factory.config.groq.model", "llama-3.1-8b-instant")
+    assert create_summarizer().extra_body is None
