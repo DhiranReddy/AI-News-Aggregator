@@ -63,6 +63,53 @@ jobs:
           npm ci
           npm run build
 
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+
+    # Gives the API container a database, so its readiness health check is real.
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "echo 'db.runCommand(\"ping\").ok' | mongosh --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build images
+        run: |
+          docker build -t vector-daily-api .
+          docker build -t vector-daily-frontend ./frontend
+
+      # Runs each image's own HEALTHCHECK command, so this fails if the image,
+      # its health check, or its non-root user breaks.
+      - name: Smoke-test images
+        run: |
+          probe() {
+            cmd=$(docker inspect --format '{{index .Config.Healthcheck.Test 1}}' "$1")
+            for _ in $(seq 1 30); do
+              docker exec "$1" sh -c "$cmd" && return 0
+              sleep 2
+            done
+            docker logs "$1"
+            return 1
+          }
+          docker run -d --name api --network host \
+            -e DATABASE_URL=mongodb://127.0.0.1:27017/smoke -e MONGO_DB_NAME=smoke \
+            vector-daily-api python main.py --api
+          docker run -d --name web vector-daily-frontend
+          probe api
+          probe web
+          test "$(docker exec api id -u)" != 0
+          test "$(docker exec web id -u)" != 0
+
   security:
     runs-on: ubuntu-latest
     needs: test
@@ -107,12 +154,8 @@ jobs:
       - name: Bandit scan
         run: bandit -r src -ll -q
 
-      # Skipped: CKV_DOCKER_2 (health is checked by the platform / compose, and
-      # the one image also runs the port-less scheduler) and CKV_DOCKER_3 (the
-      # stock nginx image runs as root to bind :80; moving to
-      # nginx-unprivileged needs a port change wherever the frontend is deployed).
       - name: Checkov IaC scan
-        run: checkov -d . --quiet --skip-check CKV2_GHA_1,CKV_DOCKER_2,CKV_DOCKER_3
+        run: checkov -d . --quiet --skip-check CKV2_GHA_1
 
       # Replaces OWASP Dependency-Check (action unreleased since 2021, NVD
       # download takes ages without an API key, Python analysis experimental).

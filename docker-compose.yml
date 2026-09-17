@@ -22,6 +22,9 @@ services:
       - ./sources.yaml:/app/sources.yaml
       - ./blocked_keywords.txt:/app/blocked_keywords.txt
     command: python main.py
+    # The image's health check probes the API; this container runs no server.
+    healthcheck:
+      disable: true
 
   frontend:
     build: ./frontend
@@ -31,4 +34,5 @@ services:
       app:
         condition: service_started
     ports:
-      - "80:80"
+      # nginx runs unprivileged inside the container, on 8080.
+      - "80:8080"

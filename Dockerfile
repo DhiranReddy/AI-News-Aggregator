@@ -23,4 +23,9 @@ USER appuser
 
 EXPOSE 8000
 
+# Probes the API (`python main.py --api`), including its database connection.
+# The scheduler command serves no HTTP, so docker-compose disables this there.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/v1/health/ready' % os.getenv('API_PORT', '8000'), timeout=4)"
+
 CMD ["python", "main.py"]
