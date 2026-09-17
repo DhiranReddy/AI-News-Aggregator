@@ -78,7 +78,7 @@ class DigestDistributor:
                 continue
 
             target_digests = self.aggregator.build_digest_data(
-                grouped, top_n=config.app.top_n_articles
+                grouped, top_n=self.aggregator.stories_per_topic()
             )
             recipient, notifiers = await self._notifiers_for_target(target["user_id"])
             briefing = briefings.setdefault(
@@ -100,7 +100,8 @@ class DigestDistributor:
 
         if send_notifications and persist_digests:
             for briefing in briefings.values():
-                await self._send_briefing(**briefing)
+                if briefing["digests"]:  # never send an empty briefing
+                    await self._send_briefing(**briefing)
 
         if mark_digested and all_article_ids:
             await article_repo.mark_as_digested(list(all_article_ids))
@@ -147,7 +148,9 @@ class DigestDistributor:
         self, notifiers: list[BaseNotifier], digests: list[dict], digest_ids: list[str]
     ) -> None:
         """Send one merged message per channel and log it against every digest in it."""
-        payload = build_briefing(digests, top_n=config.app.top_n_articles)
+        # Digests already honour each user's brief mode; this cap only bounds
+        # same-name topics merged from several targets.
+        payload = build_briefing(digests, top_n=max(len(d["articles"]) for d in digests))
         digest_repo = DigestRepository()
         for notifier in notifiers:
             channel = type(notifier).__name__.replace("Notifier", "").lower()

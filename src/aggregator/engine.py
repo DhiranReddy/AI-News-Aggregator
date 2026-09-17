@@ -35,7 +35,13 @@ class AggregationEngine:
         self.interests = get_user_interests()
         self.alert_keywords: list[str] = []
         self.personalization_enabled = True
+        self.digest_mode = "balanced"
         self.min_relevance_score = config.app.min_relevance_score
+
+    def stories_per_topic(self) -> int:
+        """Stories each topic gets, from the brief mode picked on the Dashboard."""
+        default = config.app.top_n_articles
+        return {"high-signal": 3, "deep-dive": default * 2}.get(self.digest_mode, default)
 
     def _effective_keywords(self, interest_keywords: list[str]) -> list[str]:
         """Combine an interest's keywords with the user's alert/watchlist terms."""
@@ -58,6 +64,7 @@ class AggregationEngine:
         """
         self.alert_keywords = []
         self.personalization_enabled = True
+        self.digest_mode = "balanced"
 
         if user_id is not None:
             try:
@@ -66,6 +73,7 @@ class AggregationEngine:
                 prefs = await UserPreference.find_one({"user_id": str(user_id)})
                 if prefs is not None:
                     self.personalization_enabled = bool(prefs.personalization_enabled)
+                    self.digest_mode = prefs.digest_mode or "balanced"
                     self.alert_keywords = [
                         keyword.strip()
                         for keyword in (prefs.alert_keywords or [])
