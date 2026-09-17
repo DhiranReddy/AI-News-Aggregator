@@ -7,6 +7,10 @@ on:
     - cron: "0 */6 * * *"
   workflow_dispatch: {}  # Allow manual runs from the Actions tab
 
+# The run only needs to read the repo; everything else goes through secrets.
+permissions:
+  contents: read
+
 # Never let two runs overlap — the pipeline takes a cross-process lock and a
 # second concurrent run would just no-op, but this keeps the Actions tab clean.
 concurrency:
