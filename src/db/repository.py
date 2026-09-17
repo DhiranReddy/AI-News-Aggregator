@@ -243,6 +243,7 @@ class ArticleRepository:
         ai_summary: Optional[str] = None,
         ai_categories: Optional[list[str]] = None,
         relevance_score: Optional[float] = None,
+        is_fallback: Optional[bool] = None,
     ) -> None:
         """Update AI-generated fields on an article."""
         article = await Article.get(article_id)
@@ -254,6 +255,8 @@ class ArticleRepository:
             article.ai_categories = ai_categories
         if relevance_score is not None:
             article.relevance_score = relevance_score
+        if is_fallback is not None:
+            article.ai_summary_fallback = is_fallback
         await article.save()
 
 

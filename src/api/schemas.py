@@ -197,8 +197,6 @@ class UserPreferenceResponse(BaseModel):
 
     user_id: str
     digest_mode: str = "balanced"
-    digest_schedule: str = "morning"
-    digest_timezone: str = "UTC+00"
     alert_keywords: list[str] = []
     personalization_enabled: bool = True
     created_at: Optional[str] = None
@@ -207,8 +205,6 @@ class UserPreferenceResponse(BaseModel):
 
 class UserPreferenceUpdate(BaseModel):
     digest_mode: Optional[str] = Field(None, min_length=1, max_length=32)
-    digest_schedule: Optional[str] = Field(None, min_length=1, max_length=32)
-    digest_timezone: Optional[str] = Field(None, min_length=1, max_length=32)
     alert_keywords: Optional[list[str]] = Field(None, max_length=20)
     personalization_enabled: Optional[bool] = None
 

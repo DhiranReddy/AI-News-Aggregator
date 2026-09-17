@@ -46,11 +46,6 @@ class NewsScheduler:
         except Exception as e:
             logger.exception("Pipeline run failed: %s", e)
 
-    async def run_once_now(self) -> None:
-        """Run the pipeline immediately (useful for testing)."""
-        logger.info("Running pipeline immediately...")
-        await self._run_pipeline()
-
     def stop(self) -> None:
         """Stop the scheduler."""
         self.scheduler.shutdown(wait=False)

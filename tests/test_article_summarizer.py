@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from src.pipeline import ai_summaries_failed
 from src.pipeline.summarize import ArticleSummarizer
 
 
@@ -82,3 +83,13 @@ async def test_summarize_all_with_log_empty_input():
     summarizer = ArticleSummarizer(_FakeSummarizer([]))
     result = await summarizer.summarize_all_with_log([])
     assert result == {"success_count": 0, "failure_count": 0, "fallback_count": 0, "failures": []}
+
+
+def test_ai_outage_flagged_only_when_no_article_got_an_ai_summary():
+    def counts(success, failure, fallback):
+        return {"success_count": success, "failure_count": failure, "fallback_count": fallback}
+
+    assert ai_summaries_failed(counts(5, 0, 5))  # retired model: everything fell back
+    assert ai_summaries_failed(counts(0, 4, 0))  # every call raised
+    assert not ai_summaries_failed(counts(5, 0, 4))  # one real AI summary is enough
+    assert not ai_summaries_failed(counts(2, 0, 2))  # too few articles to call it an outage

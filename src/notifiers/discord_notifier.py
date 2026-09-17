@@ -7,7 +7,7 @@ import httpx
 
 from src.config import config
 from src.fetchers.url_safety import assert_public_http_url
-from src.notifiers.base import BaseNotifier, strip_html
+from src.notifiers.base import BaseNotifier, digest_sections, strip_html
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ class DiscordNotifier(BaseNotifier):
             logger.warning("Discord notifier is not configured")
             return False, "Discord notifier is not configured"
 
-        embed = self._build_embed(digest_data)
+        batches = self._embed_batches(self._build_embeds(digest_data))
         success = True
         errors: list[str] = []
 
@@ -38,12 +38,13 @@ class DiscordNotifier(BaseNotifier):
             for webhook_url in self.webhook_urls:
                 try:
                     await assert_public_http_url(webhook_url)
-                    payload = {
-                        "username": "Vector Daily",
-                        "avatar_url": "https://cdn-icons-png.flaticon.com/512/21/21601.png",
-                        "embeds": [embed],
-                    }
-                    await self._post_to_webhook(client, webhook_url, payload)
+                    for embeds in batches:
+                        payload = {
+                            "username": "Vector Daily",
+                            "avatar_url": "https://cdn-icons-png.flaticon.com/512/21/21601.png",
+                            "embeds": embeds,
+                        }
+                        await self._post_to_webhook(client, webhook_url, payload)
                     logger.info("Digest sent to Discord webhook")
                 except Exception as e:
                     logger.error("Failed to send Discord message: %s", e)
@@ -59,41 +60,59 @@ class DiscordNotifier(BaseNotifier):
         response = await client.post(webhook_url, json=payload)
         response.raise_for_status()
 
-    def _build_embed(self, digest_data: dict) -> dict:
-        """Build a Discord embed from digest data."""
-        category = strip_html(digest_data.get("category", "News"))
-        summary = strip_html(digest_data.get("summary", ""))
-        articles = digest_data.get("articles", [])
+    def _build_embeds(self, digest_data: dict) -> list[dict]:
+        """One embed per topic section, footer on the last one."""
+        embeds = [self._build_embed(section) for section in digest_sections(digest_data)]
+        embeds[-1]["footer"] = {"text": "Vector Daily · Curated by AI"}
+        return embeds
 
-        description = summary[:2000] if summary else ""
+    def _build_embed(self, section: dict) -> dict:
+        """Build a Discord embed for one topic section.
+
+        Sized so a single embed always fits Discord's 6000-character message
+        budget: title <= 256, description <= 1000, 5 fields of <= 104 + 700.
+        """
+        category = strip_html(section.get("category") or "News")
+        summary = strip_html(section.get("summary", ""))
 
         fields = []
-        for i, article in enumerate(articles[:5], 1):  # Max 5 articles for Discord embed limits
+        for i, article in enumerate(section.get("articles", [])[:5], 1):
             title = strip_html(article.get("title", "No title"))
             url = strip_html(article.get("url", ""))
             source = strip_html(article.get("source_name", "Unknown"))
             ai_summary = strip_html(article.get("ai_summary", ""))
 
-            # Leave headroom below the 1024-char field limit for the source
-            # line and trailing link so neither gets cut off mid-markdown.
-            field_value = f"[{source}]({url})\n{ai_summary[:700]}\n[Read full article →]({url})"
+            # Short excerpt so the trailing link survives the 700-char cap.
+            field_value = (
+                f"[{source[:80]}]({url})\n{ai_summary[:250]}\n[Read full article →]({url})"
+            )
             fields.append(
-                {
-                    "name": f"{i}. {title[:100]}",
-                    "value": field_value[:1024],  # Discord field value limit
-                    "inline": False,
-                }
+                {"name": f"{i}. {title[:100]}", "value": field_value[:700], "inline": False}
             )
 
-        embed = {
-            "title": f"📰 {category}",
-            "description": description[:2048],  # Discord description limit
-            "color": 0x2563EB,  # Blue color
+        return {
+            "title": f"📰 {category}"[:256],
+            "description": summary[:1000],
+            "color": 0xC5ED4C,  # Vector Daily lime
             "fields": fields,
-            "footer": {
-                "text": "Vector Daily · Curated by AI",
-            },
-            "timestamp": digest_data.get("created_at", ""),
         }
 
-        return embed
+    @staticmethod
+    def _embed_batches(embeds: list[dict]) -> list[list[dict]]:
+        """Group embeds into messages: Discord allows 10 embeds and 6000
+        characters (titles, descriptions, fields, footers) per message."""
+        batches: list[list[dict]] = []
+        batch_chars = 0
+        for embed in embeds:
+            chars = (
+                len(embed["title"])
+                + len(embed["description"])
+                + sum(len(f["name"]) + len(f["value"]) for f in embed["fields"])
+                + len(embed.get("footer", {}).get("text", ""))
+            )
+            if not batches or len(batches[-1]) == 10 or batch_chars + chars > 6000:
+                batches.append([])
+                batch_chars = 0
+            batches[-1].append(embed)
+            batch_chars += chars
+        return batches

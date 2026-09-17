@@ -193,10 +193,18 @@ async def main() -> None:
         return
 
     if args.once:
+        # Unlike the scheduler loop, a one-shot run (GitHub Actions) must exit
+        # non-zero on failure so the workflow goes red and GitHub emails you.
+        from src.pipeline import NewsPipeline
+
         logger.info("Running pipeline once...")
         await mongo_init_db()
-        scheduler = NewsScheduler()
-        await scheduler.run_once_now()
+        try:
+            result = await NewsPipeline().run_once()
+        finally:
+            await close_db()
+        if result.get("ai_summaries_failed"):
+            sys.exit("Pipeline ran, but no article got an AI summary (see errors above).")
         logger.info("Pipeline run completed.")
         return
 

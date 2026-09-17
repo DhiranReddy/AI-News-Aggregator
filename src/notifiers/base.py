@@ -21,6 +21,14 @@ def strip_html(value: object) -> str:
     return html.unescape(text).strip()
 
 
+def digest_sections(digest_data: dict) -> list[dict]:
+    """Topic sections of a briefing; a lone digest is its own single section.
+
+    Each section has ``category``, ``summary`` and ``articles``.
+    """
+    return digest_data.get("sections") or [digest_data]
+
+
 class BaseNotifier(ABC):
     """Abstract base class for notification channels."""
 
@@ -30,7 +38,9 @@ class BaseNotifier(ABC):
         Send a digest notification.
 
         Args:
-            digest_data: Dict with keys: category, title, summary, articles
+            digest_data: Either one digest (keys: title, category, summary,
+                articles) or a briefing (keys: title, sections) — read it
+                through ``digest_sections()``.
 
         Returns:
             (success, error_message) — error_message is None on success, and

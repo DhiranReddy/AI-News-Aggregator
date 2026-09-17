@@ -135,6 +135,9 @@ class Article(Document):
     ai_summary: Optional[str] = None
     ai_categories: list[str] = Field(default_factory=list)
     relevance_score: float = 0.0
+    # True when the LLM was unavailable and ai_summary/relevance_score are the
+    # plain-text excerpt and default score, not real AI output.
+    ai_summary_fallback: bool = False
     feedback_score: int = 0  # Development-mode aggregate reader signal: positive = more like this
     is_digested: bool = False
     # Custom metadata
@@ -222,12 +225,10 @@ class Interest(Document):
 
 
 class UserPreference(Document):
-    """Per-user briefing settings for digest mode, schedule, timezone and alerts."""
+    """Per-user briefing settings for digest mode and alerts."""
 
     user_id: str = Field(max_length=128)
     digest_mode: str = Field(default="balanced", max_length=32)
-    digest_schedule: str = Field(default="morning", max_length=32)
-    digest_timezone: str = Field(default="UTC+00", max_length=32)
     alert_keywords: list[str] = Field(default_factory=list)
     personalization_enabled: bool = True
     created_at: datetime = Field(default_factory=utcnow)

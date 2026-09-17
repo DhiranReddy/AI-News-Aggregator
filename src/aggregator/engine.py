@@ -211,6 +211,7 @@ class AggregationEngine:
                             "url": a.get("url", ""),
                             "ai_summary": a.get("ai_summary", ""),
                             "relevance_score": a.get("relevance_score", 0),
+                            "is_fallback": a.get("is_fallback", False),
                             "rank_score": a.get("rank_score", 0),
                             "source_name": a.get("source_name", ""),
                             "author": a.get("author", ""),

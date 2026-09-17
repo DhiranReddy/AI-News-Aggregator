@@ -7,7 +7,7 @@ import httpx
 
 from src.config import config
 from src.fetchers.url_safety import assert_public_http_url
-from src.notifiers.base import BaseNotifier, strip_html
+from src.notifiers.base import BaseNotifier, digest_sections, strip_html
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
@@ -35,16 +35,20 @@ class SlackNotifier(BaseNotifier):
             return False, f"Unsafe webhook URL: {e}"
 
         blocks = self._build_blocks(digest_data)
-        payload = {
-            "text": f"📰 {digest_data.get('category', 'News')} Digest",
-            "blocks": blocks,
-            "unfurl_links": True,
-            "unfurl_media": True,
-        }
+        text = strip_html(digest_data.get("title") or "Vector Daily briefing")
 
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
-                await self._post(client, payload)
+                # Slack rejects messages with more than 50 blocks.
+                for start in range(0, len(blocks), 50):
+                    payload = {
+                        "text": text,
+                        "blocks": blocks[start : start + 50],
+                        # A briefing has dozens of links; previews would bury it.
+                        "unfurl_links": False,
+                        "unfurl_media": False,
+                    }
+                    await self._post(client, payload)
                 logger.info("Digest sent to Slack successfully")
                 return True, None
         except Exception as e:
@@ -57,48 +61,43 @@ class SlackNotifier(BaseNotifier):
         response.raise_for_status()
 
     def _build_blocks(self, digest_data: dict) -> list[dict]:
-        """Build Slack Block Kit blocks from digest data."""
-        category = strip_html(digest_data.get("category", "News"))
-        summary = strip_html(digest_data.get("summary", ""))
-        articles = digest_data.get("articles", [])
-
-        blocks: list[dict] = [
-            {
-                "type": "header",
-                "text": {"type": "plain_text", "text": f"📰 {category} Digest", "emoji": True},
-            },
-        ]
-
-        if summary:
+        """Build Slack Block Kit blocks: a header, brief and stories per topic."""
+        blocks: list[dict] = []
+        for section in digest_sections(digest_data):
+            category = strip_html(section.get("category") or "News")
+            summary = strip_html(section.get("summary", ""))
             blocks.append(
                 {
-                    "type": "section",
-                    "text": {"type": "mrkdwn", "text": summary},
+                    "type": "header",
+                    # Header text is plain_text and capped at 150 characters.
+                    "text": {"type": "plain_text", "text": f"📰 {category}"[:150], "emoji": True},
                 }
             )
+            if summary:
+                blocks.append(
+                    {"type": "section", "text": {"type": "mrkdwn", "text": summary[:2900]}}
+                )
 
-        blocks.append({"type": "divider"})
+            for article in section.get("articles", [])[:10]:
+                title = strip_html(article.get("title", "No title"))
+                url = strip_html(article.get("url", ""))
+                source = strip_html(article.get("source_name", "Unknown"))
+                ai_summary = strip_html(article.get("ai_summary", ""))
 
-        for article in articles[:10]:
-            title = strip_html(article.get("title", "No title"))
-            url = strip_html(article.get("url", ""))
-            source = strip_html(article.get("source_name", "Unknown"))
-            ai_summary = strip_html(article.get("ai_summary", ""))
+                blocks.append(
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": (
+                                f"*<{url}|{title}>*\n_{source}_\n{ai_summary[:900]}"
+                                f"\n<{url}|Read full article →>"
+                            ),
+                        },
+                    }
+                )
+            blocks.append({"type": "divider"})
 
-            blocks.append(
-                {
-                    "type": "section",
-                    "text": {
-                        "type": "mrkdwn",
-                        "text": (
-                            f"*<{url}|{title}>*\n_{source}_\n{ai_summary[:900]}"
-                            f"\n<{url}|Read full article →>"
-                        ),
-                    },
-                }
-            )
-
-        blocks.append({"type": "divider"})
         blocks.append(
             {
                 "type": "context",

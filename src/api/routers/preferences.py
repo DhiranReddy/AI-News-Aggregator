@@ -1,4 +1,4 @@
-"""User-scoped briefing preferences for digest mode, schedule and alert keywords."""
+"""User-scoped briefing preferences for digest mode and alert keywords."""
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -24,8 +24,6 @@ async def get_preferences(user: User = Depends(get_current_user)):
     return UserPreferenceResponse(
         user_id=prefs.user_id,
         digest_mode=prefs.digest_mode,
-        digest_schedule=prefs.digest_schedule,
-        digest_timezone=prefs.digest_timezone,
         alert_keywords=prefs.alert_keywords,
         personalization_enabled=prefs.personalization_enabled,
         created_at=str(prefs.created_at) if prefs.created_at else None,
@@ -43,10 +41,6 @@ async def upsert_preferences(
 
     if payload.digest_mode is not None:
         prefs.digest_mode = payload.digest_mode
-    if payload.digest_schedule is not None:
-        prefs.digest_schedule = payload.digest_schedule
-    if payload.digest_timezone is not None:
-        prefs.digest_timezone = payload.digest_timezone
     if payload.alert_keywords is not None:
         prefs.alert_keywords = payload.alert_keywords
     if payload.personalization_enabled is not None:
@@ -56,8 +50,6 @@ async def upsert_preferences(
     return UserPreferenceResponse(
         user_id=prefs.user_id,
         digest_mode=prefs.digest_mode,
-        digest_schedule=prefs.digest_schedule,
-        digest_timezone=prefs.digest_timezone,
         alert_keywords=prefs.alert_keywords,
         personalization_enabled=prefs.personalization_enabled,
         created_at=str(prefs.created_at) if prefs.created_at else None,

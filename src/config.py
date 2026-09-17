@@ -192,7 +192,8 @@ class AppConfig:
     )
     log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
     sources_file: str = field(default_factory=lambda: os.getenv("SOURCES_FILE", "sources.yaml"))
-    api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))
+    # All interfaces is required inside containers; nginx/the platform front it.
+    api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))  # nosec B104
     api_port: int = field(default_factory=lambda: _get_int("API_PORT", 8000))
     cors_origins: list[str] = field(
         default_factory=lambda: (
