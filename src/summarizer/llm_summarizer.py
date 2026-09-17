@@ -46,12 +46,18 @@ class LLMSummarizer:
         api_key: Optional[str] = None,
         model: Optional[str] = None,
         base_url: Optional[str] = None,
+        reasoning_effort: Optional[str] = None,
     ):
         """Defaults to the OpenAI backend's config; pass overrides to point
-        this same client at any other OpenAI-compatible API (e.g. Groq)."""
+        this same client at any other OpenAI-compatible API (e.g. Groq).
+
+        ``reasoning_effort`` is only for reasoning models: they think before
+        answering and that thinking counts against ``max_tokens``.
+        """
         resolved_key = api_key if api_key is not None else config.llm.api_key
         self.model = model if model is not None else config.llm.model
         self.client = AsyncOpenAI(api_key=resolved_key, base_url=base_url) if resolved_key else None
+        self.extra_body = {"reasoning_effort": reasoning_effort} if reasoning_effort else None
 
     async def summarize(
         self,
@@ -110,6 +116,7 @@ class LLMSummarizer:
             temperature=0.3,
             max_tokens=max_tokens,
             response_format={"type": "json_object"},
+            extra_body=self.extra_body,
         )
         result_text = response.choices[0].message.content
         if not result_text:
@@ -136,6 +143,7 @@ class LLMSummarizer:
             ],
             temperature=0.3,
             max_tokens=max_tokens,
+            extra_body=self.extra_body,
         )
         return response.choices[0].message.content or ""
 

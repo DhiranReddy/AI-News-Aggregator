@@ -47,6 +47,9 @@ def create_summarizer() -> Summarizer:
             api_key=config.groq.api_key,
             model=config.groq.model,
             base_url=config.groq.base_url,
+            # At the default effort gpt-oss spends the whole token budget
+            # thinking and Groq returns empty JSON (json_validate_failed).
+            reasoning_effort="low" if config.groq.model.startswith("openai/gpt-oss") else None,
         )
         model = config.groq.model
     else:

@@ -53,7 +53,8 @@ class AggregationEngine:
 
         DB-backed interests (managed via the API/UI) take precedence when present;
         otherwise the static YAML ``user_interests`` are used so behavior is unchanged
-        when no DB interests exist yet.
+        when no DB interests exist yet. ``user_id=None`` means the global target:
+        only interests without an owner, never other users' topics.
         """
         self.alert_keywords = []
         self.personalization_enabled = True
@@ -76,9 +77,8 @@ class AggregationEngine:
         try:
             from src.db.models import Interest
 
-            query: dict = {"enabled": True}
-            if user_id is not None:
-                query["user_id"] = user_id
+            # {"user_id": None} matches unowned interests (null or missing field).
+            query = {"enabled": True, "user_id": user_id}
             db_interests = await Interest.find(query).to_list()
             if db_interests:
                 self.interests = [

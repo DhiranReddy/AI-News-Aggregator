@@ -135,6 +135,7 @@ _DB_BACKED_MODULES = (
     os.path.join("tests", "test_api_notifiers"),
     os.path.join("tests", "test_api_auth"),
     os.path.join("tests", "test_pipeline_lock"),
+    os.path.join("tests", "test_interest_scope"),
 )
 
 
