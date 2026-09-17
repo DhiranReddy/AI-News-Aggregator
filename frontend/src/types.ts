@@ -106,7 +106,7 @@ export interface UserProfile {
   id: string;
   email: string;
   name: string;
-  api_token: string;
+  api_token?: string; // only present in sign-up and login responses
   created_at?: string | null;
 }
 

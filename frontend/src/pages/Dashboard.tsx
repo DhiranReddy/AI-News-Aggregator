@@ -182,57 +182,11 @@ export default function Dashboard() {
     setAlertKeywords((current) => current.filter((item) => item !== keyword));
   };
 
-  const previewStories = [
-    {
-      tag: (alertKeywords[0] || activeInterests[0]?.name || "AI SIGNAL").toUpperCase(),
-      title:
-        modeMeta.key === "high-signal"
-          ? "The 3 stories most likely to move your day"
-          : modeMeta.key === "deep-dive"
-          ? "The context behind the biggest shifts"
-          : "The market and product moves worth your attention",
-      summary:
-        modeMeta.key === "deep-dive"
-          ? `Your alert focus on ${alertKeywords[0] || "AI"} is guiding the deeper read, with context on the decisions and products shaping this cycle.`
-          : `A concise briefing that highlights the most important updates around ${alertKeywords[0] || "your strongest interests"}, and what to watch next.`,
-    },
-    {
-      tag: "WATCHLIST",
-      title: "Signals to watch in the next window",
-      summary: personalizationEnabled
-        ? `Momentum and product reaction are clustered around ${alertKeywords.length > 0 ? alertKeywords.join(", ") : "the themes you care about most"}.`
-        : "Your feed is still active, but personalization is paused until you re-enable it.",
-    },
-    {
-      tag: "SUMMARY",
-      title: "What to keep in mind before lunch",
-      summary: "Your brief is tuned to surface the strongest shifts without overwhelming the rest of your day.",
-    },
-  ];
   const totalFetched = latestRun?.fetched_articles || 0;
   const totalDigests = latestRun?.digests_created || digests.length;
 
-  const signalPulse = [
-    {
-      label: "Depth",
-      value: Math.min(96, 34 + activeInterests.length * 12 + (digests.length > 0 ? 16 : 0)),
-      summary: `${activeInterests.length} tracked themes`,
-      accent: "#d6ff3f",
-    },
-    {
-      label: "Coverage",
-      value: Math.min(95, 35 + (health?.sources_count ?? 0) * 4),
-      summary: `${health?.sources_count ?? 0} live sources`,
-      accent: "#7dd3fc",
-    },
-    {
-      label: "Momentum",
-      value: Math.min(98, 28 + totalDigests * 14 + (latestRun ? 8 : 0)),
-      summary: totalDigests > 0 ? `${totalDigests} digests generated` : "Awaiting your first scan",
-      accent: "#7dd3fc",
-    },
-  ];
-
+  // Real counts only: the most common AI categories among the recent stories.
+  // Bars are relative to the top theme; no placeholder themes when there's no data.
   const trendSignals = (() => {
     const categoryCounts = new Map<string, number>();
     recentArticles.forEach((article) => {
@@ -243,119 +197,12 @@ export default function Dashboard() {
       });
     });
 
-    const items = [...categoryCounts.entries()]
-      .map(([label, count]) => ({
-        label,
-        count,
-        intensity: Math.min(100, 25 + count * 18),
-        signal: count >= 2 ? "Rising" : "Watch",
-      }))
+    return [...categoryCounts.entries()]
+      .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 3);
-
-    if (items.length === 0) {
-      return [
-        { label: "AI agents", count: 1, intensity: 52, signal: "Watch" },
-        { label: "Research", count: 1, intensity: 46, signal: "Watch" },
-        { label: "Product", count: 1, intensity: 42, signal: "Watch" },
-      ];
-    }
-
-    return items;
   })();
-
-  const briefDelta = [
-    {
-      label: "Volume",
-      value: `${Math.min(90, 35 + totalFetched / 10)}%`,
-      detail: totalFetched > 0 ? `${totalFetched} stories scanned` : "Waiting for the first scan",
-      accent: "#d6ff3f",
-    },
-    {
-      label: "Relevance",
-      value: `${Math.min(96, 40 + (recentArticles.filter((article) => (article.feedback_score ?? 0) >= 1).length * 12))}%`,
-      detail: recentArticles.length > 0 ? "stories matching your preferences" : "No reading feedback yet",
-      accent: "#7dd3fc",
-    },
-    {
-      label: "Watchlist",
-      value: `${Math.min(8, Math.max(1, activeInterests.length || 1))} key themes`,
-      detail: activeInterests.length > 0 ? "topics currently driving the brief" : "Add interests to sharpen the briefing",
-      accent: "#7dd3fc",
-    },
-  ];
-
-  const executiveSnapshot = [
-    {
-      label: "Top opportunity",
-      value: trendSignals[0]?.label || "AI agents",
-      detail: "Most likely to accelerate or surprise your attention mix.",
-      accent: "#d6ff3f",
-    },
-    {
-      label: "Highest risk",
-      value: activeInterests[0]?.name || "Policy shifts",
-      detail: "The area most likely to reshape the current signal landscape.",
-      accent: "#d6ff3f",
-    },
-    {
-      label: "Decision lens",
-      value: modeMeta.label,
-      detail: "Your brief is tuned to favor clarity, speed, and context.",
-      accent: "#7dd3fc",
-    },
-  ];
-
-  const weeklyHighlights = [
-    {
-      title: "Signal spike",
-      value: trendSignals[0]?.label || "AI agents",
-      detail: "The clearest story cluster in your recent scan has gained momentum and is pulling the brief upward.",
-    },
-    {
-      title: "Reading climate",
-      value: modeMeta.label,
-      detail: "Your briefing is currently optimized for a concise, high-clarity read that favors action over noise.",
-    },
-    {
-      title: "Watchpoint",
-      value: activeInterests[0]?.name || "Policy shifts",
-      detail: "The most important category to watch this week because it influences multiple stories in your queue.",
-    },
-  ];
-
-  const briefingNarrative = [
-    {
-      title: "The core story",
-      text: `${trendSignals[0]?.label || "AI agents"} is currently the clearest signal in your brief, with the strongest momentum across the latest scan.`,
-    },
-    {
-      title: "What matters now",
-      text: `${activeInterests[0]?.name ? titleCase(activeInterests[0].name) : "Your top focus area"} is shaping the brief more than any other theme, so the digest is prioritizing the most relevant developments first.`,
-    },
-    {
-      title: "What to watch",
-      text: `The strongest opportunity is in ${trendSignals[0]?.label || "AI agents"}, while the broader watchlist remains anchored around ${activeInterests[0]?.name ? titleCase(activeInterests[0].name) : "your topic mix"}.`,
-    },
-  ];
-
-  const decisionBoard = [
-    {
-      title: "Action to take",
-      value: "Prioritize the top story cluster",
-      detail: "Focus on the strongest signal before the next update cycle and keep the rest in the queue.",
-    },
-    {
-      title: "Decision support",
-      value: "Use your brief as the first read",
-      detail: "This is the fastest way to understand what is moving, why it matters, and which topic needs more depth.",
-    },
-    {
-      title: "Watchlist",
-      value: activeInterests[0]?.name ? titleCase(activeInterests[0].name) : "Topic cluster",
-      detail: "Keep this area in view because it is currently influencing the strongest signals in the digest.",
-    },
-  ];
+  const topTrendCount = trendSignals[0]?.count || 1;
 
   return (
     <div className="dashboard">
@@ -569,114 +416,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
-          borderColor: "rgba(23,37,52,0.45)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "var(--muted)" }}>
-              Briefing narrative
-            </div>
-            <h3 style={{ margin: "6px 0 0", color: "var(--ink)" }}>What the digest is saying right now</h3>
-          </div>
-          <div style={{ color: "var(--ink)", fontSize: 13 }}>
-            A story-first read on the current signal landscape.
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-          {briefingNarrative.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--muted)" }}>{item.title}</div>
-              <p style={{ margin: "10px 0 0", color: "var(--ink)", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card" style={{ marginBottom: 20, padding: 18 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Brief preview
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>What your next digest will emphasize</h3>
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
-          {previewStories.map((story, index) => (
-            <div
-              key={story.title}
-              style={{
-                border: "1px solid rgba(23,37,52,0.15)",
-                background: index === 0 ? "rgba(223,233,191,0.14)" : "rgba(255,255,255,0.22)",
-                borderRadius: 16,
-                padding: 14,
-              }}
-            >
-              <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: "uppercase", color: "#364a5d" }}>
-                {story.tag}
-              </div>
-              <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{story.title}</div>
-              <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5 }}>{story.summary}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
-          borderColor: "rgba(23,37,52,0.45)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Signal pulse
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>Why this briefing feels tailored</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>
-            Live briefing quality across your attention mix.
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
-          {signalPulse.map((metric) => (
-            <div key={metric.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>
-                  {metric.label}
-                </div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: metric.accent }}>{metric.value.toFixed(0)}%</div>
-              </div>
-              <div style={{ height: 10, borderRadius: 999, background: "rgba(23,37,52,0.08)", overflow: "hidden", marginTop: 12 }}>
-                <div
-                  style={{
-                    width: `${metric.value}%`,
-                    height: "100%",
-                    borderRadius: 999,
-                    background: `linear-gradient(90deg, ${metric.accent}, rgba(255,255,255,0.8))`,
-                  }}
-                />
-              </div>
-              <p style={{ margin: "10px 0 0", color: "#172534", fontSize: 12, lineHeight: 1.5 }}>{metric.summary}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
+      {trendSignals.length > 0 && (
       <section
         className="card"
         style={{
@@ -694,202 +434,31 @@ export default function Dashboard() {
             <h3 style={{ margin: "6px 0 0" }}>What is moving in your world</h3>
           </div>
           <div style={{ color: "#172534", fontSize: 13 }}>
-            Themes getting more attention in the latest scan.
+            Most common themes across your {recentArticles.length} latest stories.
           </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
           {trendSignals.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#f8fafc" }}>{item.signal}</div>
-              </div>
-              <div style={{ fontSize: 25, fontWeight: 800, marginTop: 10 }}>{item.intensity.toFixed(0)}%</div>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
+              <div style={{ fontSize: 25, fontWeight: 800, marginTop: 10 }}>{item.count}</div>
               <div style={{ height: 9, borderRadius: 999, background: "rgba(23,37,52,0.08)", overflow: "hidden", marginTop: 12 }}>
                 <div
                   style={{
-                    width: `${item.intensity}%`,
+                    width: `${(item.count / topTrendCount) * 100}%`,
                     height: "100%",
                     borderRadius: 999,
                     background: "linear-gradient(90deg, rgba(223,233,191,0.95), rgba(125,211,252,0.9), rgba(223,233,191,0.82))",
                   }}
                 />
               </div>
-              <p style={{ margin: "10px 0 0", color: "#172534", fontSize: 12, lineHeight: 1.5 }}>{item.count} mentions in the latest scan</p>
+              <p style={{ margin: "10px 0 0", color: "#172534", fontSize: 12, lineHeight: 1.5 }}>{item.count === 1 ? "story" : "stories"} tagged with this theme</p>
             </div>
           ))}
         </div>
       </section>
-
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
-          borderColor: "rgba(23,37,52,0.35)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Brief delta
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>What changed since yesterday</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>
-            A quick read on how your signal has shifted.
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
-          {briefDelta.map((metric) => (
-            <div key={metric.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{metric.label}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: metric.accent }}>{metric.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{metric.detail}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
-          borderColor: "rgba(214,255,63,0.22)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Executive snapshot
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>Your briefing in one glance</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>
-            A decision-ready summary of what matters now.
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-          {executiveSnapshot.map((item) => (
-            <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
-              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
-          borderColor: "rgba(23,37,52,0.35)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Weekly highlights
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>The story arc behind this week's briefing</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>
-            A narrative summary of how your attention is moving.
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 16 }}>
-          {weeklyHighlights.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.title}</div>
-              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
-          borderColor: "rgba(214,255,63,0.22)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Decision board
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>What your briefing is telling you to do next</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>
-            A simple, clear action layer for the next brief window.
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-          {decisionBoard.map((item) => (
-            <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.title}</div>
-              <div style={{ fontSize: 20, fontWeight: 800, marginTop: 10 }}>{item.value}</div>
-              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        className="card"
-        style={{
-          marginBottom: 20,
-          padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(223,233,191,0.14))",
-          borderColor: "rgba(214,255,63,0.22)",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Quick wins
-            </div>
-            <h3 style={{ margin: "6px 0 0" }}>The three moves worth making before the next brief lands</h3>
-          </div>
-          <div style={{ color: "#172534", fontSize: 13 }}>Low effort, high signal.</div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>1 · Confirm the top cluster</div>
-            <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 13 }}>
-              Keep {trendSignals[0]?.label || "your strongest topic"} visible in the brief so the signal is not diluted by less relevant updates.
-            </p>
-          </div>
-          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>2 · Tune your next scan</div>
-            <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 13 }}>
-              Use a tighter {modeMeta.label.toLowerCase()} mode to make the next digest more decisive and less noisy.
-            </p>
-          </div>
-          <div style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>3 · Keep the watchlist fresh</div>
-            <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 13 }}>
-              Refresh your interests so the digest keeps reflecting what matters most instead of stale context.
-            </p>
-          </div>
-        </div>
-      </section>
+      )}
 
       {activeInterests.length === 0 && (
         <section className="onboarding-card">

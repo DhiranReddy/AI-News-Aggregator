@@ -6,9 +6,13 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
-from src.api.routers.auth import MAX_FAILED_LOGIN_ATTEMPTS
+from src.api.routers import auth as auth_module
+from src.api.routers.auth import MAX_FAILED_LOGIN_ATTEMPTS, _hash_token
 from src.db.models import User
 from tests.conftest import register_user
+
+# Captured at import, before conftest's autouse fixture swaps in an allow-all.
+REAL_SIGNUP_ALLOWED = auth_module._signup_allowed
 
 
 async def _register_with_password(api_client: httpx.AsyncClient, password: str) -> str:
@@ -59,7 +63,7 @@ async def test_login_resets_failed_attempts_on_success(api_client: httpx.AsyncCl
 @pytest.mark.asyncio
 async def test_token_expires_after_lifetime(api_client: httpx.AsyncClient):
     token = await register_user(api_client)
-    user = await User.find_one({"api_token": token})
+    user = await User.find_one({"api_token": _hash_token(token)})
     user.token_issued_at = datetime.now(timezone.utc) - timedelta(days=31)
     await user.save()
 
@@ -80,3 +84,31 @@ async def test_logout_invalidates_the_current_token(api_client: httpx.AsyncClien
         "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
     )
     assert me_response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_database_stores_only_a_hash_of_the_token(api_client: httpx.AsyncClient):
+    token = await register_user(api_client)
+    assert await User.find_one({"api_token": token}) is None
+    assert await User.find_one({"api_token": _hash_token(token)}) is not None
+
+    me = await api_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["api_token"] is None  # never echoed back after sign-up/login
+
+
+@pytest.mark.asyncio
+async def test_signups_close_to_unapproved_emails_once_an_account_exists(
+    api_client: httpx.AsyncClient, monkeypatch
+):
+    await register_user(api_client)  # an account exists
+    friend = f"friend-{secrets.token_hex(6)}@example.com"
+    monkeypatch.setattr(auth_module, "_signup_allowed", REAL_SIGNUP_ALLOWED)
+    monkeypatch.setattr(auth_module.config.app, "allowed_emails", [friend])
+
+    def body(email: str) -> dict:
+        return {"email": email, "password": "long-enough-password", "name": ""}
+
+    stranger = f"stranger-{secrets.token_hex(6)}@example.com"
+    assert (await api_client.post("/api/v1/auth/register", json=body(stranger))).status_code == 403
+    assert (await api_client.post("/api/v1/auth/register", json=body(friend))).status_code == 201

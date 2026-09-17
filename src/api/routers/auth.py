@@ -67,7 +67,7 @@ class AuthDependency:
         token = authorization.removeprefix("Bearer ").strip()
         if not token:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-        user = await User.find_one({"api_token": token})
+        user = await User.find_one({"api_token": _hash_token(token)})
         if not user:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
         issued_at = user.token_issued_at
@@ -99,6 +99,29 @@ async def get_current_admin(user: User = Depends(get_current_user)) -> User:
 
 def _generate_token() -> str:
     return "antok_" + secrets.token_hex(32)
+
+
+def _hash_token(token: str) -> str:
+    """What the database stores instead of the bearer token.
+
+    Tokens are 256 random bits, so a plain SHA-256 (no salt or stretching)
+    can't be brute-forced, and a leaked users collection yields no usable
+    sessions.
+    """
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+async def _signup_allowed(email: str) -> bool:
+    """The first account (the owner) can always register; after that only
+    addresses listed in ADMIN_EMAILS or ALLOWED_EMAILS.
+
+    The API is public, and accounts without their own notification channels
+    get digests through the owner's, so open sign-up let anyone who found
+    the URL use them (and the owner's SMTP account via test sends).
+    """
+    if email in config.app.admin_emails or email in config.app.allowed_emails:
+        return True
+    return await User.find_one({}) is None
 
 
 def _hash_password(password: str) -> str:
@@ -134,6 +157,13 @@ def _verify_password(password: str, stored: str) -> bool:
 @router.post("/register", status_code=201)
 async def register(req: RegisterRequest) -> UserResponse:
     """Register a new user account."""
+    # Checked before the duplicate-email lookup, so strangers can't probe
+    # which addresses already have accounts.
+    if not await _signup_allowed(req.email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign-ups are closed. Ask the administrator to add your email.",
+        )
     existing = await User.find_one({"email": req.email.lower().strip()})
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
@@ -143,11 +173,12 @@ async def register(req: RegisterRequest) -> UserResponse:
             detail="Password too short (min 12 chars)",
         )
 
+    token = _generate_token()
     user = User(
         email=req.email.lower().strip(),
         password_hash=_hash_password(req.password),
         name=req.name.strip() if req.name else "",
-        api_token=_generate_token(),
+        api_token=_hash_token(token),
     )
     await user.insert()
     logger.info("User registered: %s", user.email)
@@ -155,7 +186,7 @@ async def register(req: RegisterRequest) -> UserResponse:
         id=str(user.id),
         email=user.email,
         name=user.name,
-        api_token=user.api_token,
+        api_token=token,
         created_at=str(user.created_at) if user.created_at else None,
     )
 
@@ -187,7 +218,8 @@ async def login(req: LoginRequest) -> LoginResponse:
         )
 
     # Rotate token on each login for security
-    user.api_token = _generate_token()
+    token = _generate_token()
+    user.api_token = _hash_token(token)
     user.token_issued_at = utcnow()
     user.failed_login_attempts = 0
     user.locked_until = None
@@ -195,12 +227,12 @@ async def login(req: LoginRequest) -> LoginResponse:
 
     logger.info("User logged in: %s", user.email)
     return LoginResponse(
-        token=user.api_token,
+        token=token,
         user=UserResponse(
             id=str(user.id),
             email=user.email,
             name=user.name,
-            api_token=user.api_token,
+            api_token=token,
             created_at=str(user.created_at) if user.created_at else None,
         ),
     )
@@ -208,19 +240,18 @@ async def login(req: LoginRequest) -> LoginResponse:
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(user: User = Depends(get_current_user)) -> None:
-    """Invalidate the current token by rotating it to a value only the server knows."""
-    user.api_token = _generate_token()
+    """Invalidate the current token by rotating it to a value nobody knows."""
+    user.api_token = _hash_token(_generate_token())
     await user.save()
     logger.info("User logged out: %s", user.email)
 
 
 @router.get("/me")
 async def get_me(user: User = Depends(get_current_user)) -> UserResponse:
-    """Get the currently authenticated user."""
+    """Get the currently authenticated user (the token is only ever returned at login)."""
     return UserResponse(
         id=str(user.id),
         email=user.email,
         name=user.name,
-        api_token=user.api_token,
         created_at=str(user.created_at) if user.created_at else None,
     )

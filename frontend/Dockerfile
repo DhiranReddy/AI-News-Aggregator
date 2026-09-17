@@ -1,7 +1,9 @@
 # Multi-stage build: compile the SPA, then serve it (and proxy the API)
 # from a lightweight nginx image — no Node.js runtime in the final image.
 
-FROM node:20-slim AS build
+# Node 24 = current LTS (Node 20 reached end-of-life in April 2026); keep in
+# sync with "engines" in package.json and node-version in CI.
+FROM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
