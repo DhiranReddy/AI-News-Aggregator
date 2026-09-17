@@ -56,7 +56,14 @@ class LLMSummarizer:
         """
         resolved_key = api_key if api_key is not None else config.llm.api_key
         self.model = model if model is not None else config.llm.model
-        self.client = AsyncOpenAI(api_key=resolved_key, base_url=base_url) if resolved_key else None
+        # Free-tier rate limits (Groq: 8000 tokens/min) 429 a 40-article run;
+        # the SDK waits out each 429's retry-after, but gives up after 2 tries
+        # by default, which left ~15% of summaries as plain-text fallbacks.
+        self.client = (
+            AsyncOpenAI(api_key=resolved_key, base_url=base_url, max_retries=6)
+            if resolved_key
+            else None
+        )
         self.extra_body = {"reasoning_effort": reasoning_effort} if reasoning_effort else None
 
     async def summarize(
