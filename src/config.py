@@ -83,15 +83,18 @@ def _get_bool(name: str, default: bool) -> bool:
 @dataclass
 class DatabaseConfig:
     url: str = field(
-        default_factory=lambda: _get_env(
-            "DATABASE_URL",
-            "mongodb://localhost:27017/ai_news_aggregator",
+        default_factory=lambda: (
+            _get_env(
+                "DATABASE_URL",
+                "mongodb://localhost:27017/ai_news_aggregator",
+            )
+            or "mongodb://localhost:27017/ai_news_aggregator"
         )
-        or "mongodb://localhost:27017/ai_news_aggregator"
     )
     db_name: str = field(
-        default_factory=lambda: _get_env("MONGO_DB_NAME", "ai_news_aggregator")
-        or "ai_news_aggregator"
+        default_factory=lambda: (
+            _get_env("MONGO_DB_NAME", "ai_news_aggregator") or "ai_news_aggregator"
+        )
     )
 
 

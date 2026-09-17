@@ -28,7 +28,7 @@ def test_lock_uses_motor_collection_accessor(monkeypatch):
         return fake_collection
 
     monkeypatch.setattr("src.pipeline.PipelineRun.get_pymongo_collection", None, raising=False)
-    monkeypatch.setattr("src.pipeline.PipelineRun.get_motor_collection", fake_getter)
+    monkeypatch.setattr("src.pipeline.PipelineRun.get_motor_collection", fake_getter, raising=False)
 
     lock = _PipelineLock()
     assert lock._collection() is fake_database_collection
