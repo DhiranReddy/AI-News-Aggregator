@@ -7,9 +7,10 @@ import type { Article, Digest, Health, Interest, PipelineRun, PipelineStatus } f
 type BriefModeKey = "high-signal" | "balanced" | "deep-dive";
 
 const BRIEF_MODES: Array<{ key: BriefModeKey; label: string; summary: string; accent: string }> = [
-  { key: "high-signal", label: "High signal", summary: "Fast read, top stories only.", accent: "#d6ff3f" },
-  { key: "balanced", label: "Balanced", summary: "The day’s best mix of headline and context.", accent: "#7dd3fc" },
-  { key: "deep-dive", label: "Deep dive", summary: "More context, fewer but richer stories.", accent: "#7dd3fc" },
+  // Summaries describe what the pipeline does per mode (AggregationEngine.stories_per_topic).
+  { key: "high-signal", label: "High signal", summary: "Fast read: the top 3 stories per topic.", accent: "#d6ff3f" },
+  { key: "balanced", label: "Balanced", summary: "The standard number of stories per topic.", accent: "#7dd3fc" },
+  { key: "deep-dive", label: "Deep dive", summary: "Twice as many stories per topic.", accent: "#7dd3fc" },
 ];
 
 export default function Dashboard() {
