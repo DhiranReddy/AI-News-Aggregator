@@ -184,8 +184,11 @@ class AppConfig:
         default_factory=lambda: _get_bool("REQUIRE_PUBLISHED_DATE", True)
     )
     max_fetch_concurrency: int = field(default_factory=lambda: _get_int("MAX_FETCH_CONCURRENCY", 5))
+    # 1 by default: free LLM tiers cap tokens per minute, so parallel calls
+    # just collide on 429s (Groq, 40 articles: 3 workers -> 6 fallbacks,
+    # 1 worker -> none, same wall time). Raise it on paid tiers.
     max_summary_concurrency: int = field(
-        default_factory=lambda: _get_int("MAX_SUMMARY_CONCURRENCY", 3)
+        default_factory=lambda: _get_int("MAX_SUMMARY_CONCURRENCY", 1)
     )
     blocked_keywords_file: str = field(
         default_factory=lambda: os.getenv("BLOCKED_KEYWORDS_FILE", "blocked_keywords.txt")

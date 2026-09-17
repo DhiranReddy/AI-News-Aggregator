@@ -81,7 +81,7 @@ GROQ_MODEL=openai/gpt-oss-120b
 FETCH_INTERVAL_MINUTES=360
 REQUIRE_PUBLISHED_DATE=true
 MAX_FETCH_CONCURRENCY=5
-MAX_SUMMARY_CONCURRENCY=3
+MAX_SUMMARY_CONCURRENCY=1  # raise on paid LLM tiers; free tiers just hit rate limits
 
 # Optional: Email notifications
 SMTP_HOST=smtp.gmail.com
