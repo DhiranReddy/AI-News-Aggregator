@@ -5,7 +5,7 @@ import pytest
 from src.notifiers.discord_notifier import DiscordNotifier
 from src.notifiers.email_notifier import EmailNotifier
 from src.notifiers.slack_notifier import SlackNotifier
-from src.pipeline.aggregate import build_briefing
+from src.pipeline.aggregate import DigestDistributor, build_briefing
 
 
 def _article(n: int, heavy: bool = False) -> dict:
@@ -117,3 +117,42 @@ def test_email_hides_match_score_for_fallback_summaries():
     assert "50% MATCH" in EmailNotifier()._build_html({"category": "AI", "articles": [article]})
     fallback = {**article, "is_fallback": True}
     assert "% MATCH" not in EmailNotifier()._build_html({"category": "AI", "articles": [fallback]})
+
+
+class _WorkingNotifier:
+    async def send_digest(self, payload):
+        return True, None
+
+
+class _BrokenNotifier:
+    async def send_digest(self, payload):
+        return False, "SMTP authentication failed"
+
+
+class _CrashingNotifier:
+    async def send_digest(self, payload):
+        raise RuntimeError("webhook revoked")
+
+
+@pytest.mark.asyncio
+async def test_failed_sends_are_collected_so_the_run_can_fail(monkeypatch):
+    class _Repo:
+        async def record_notification_attempt(self, *args, **kwargs):
+            return None
+
+        async def mark_sent(self, *args, **kwargs):
+            return None
+
+    monkeypatch.setattr("src.pipeline.aggregate.DigestRepository", _Repo)
+    distributor = DigestDistributor(aggregator=None, summarizer=None, notifiers=[])
+
+    await distributor._send_briefing(
+        [_WorkingNotifier(), _BrokenNotifier(), _CrashingNotifier()],
+        [_digest("AI", [1])],
+        ["digest-1"],
+    )
+
+    assert distributor.delivery_failures == [
+        "_broken: SMTP authentication failed",
+        "_crashing: webhook revoked",
+    ]

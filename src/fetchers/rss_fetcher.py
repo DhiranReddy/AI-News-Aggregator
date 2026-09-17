@@ -9,8 +9,8 @@ import httpx
 from dateutil import parser as date_parser  # type: ignore[import-untyped]
 
 from src.fetchers.base import BaseFetcher, FetchedItem
-from src.fetchers.url_safety import assert_public_http_url
-from src.retry import async_retry
+from src.fetchers.url_safety import get_public
+from src.retry import async_retry, is_transient_error
 
 logger = logging.getLogger(__name__)
 
@@ -18,33 +18,23 @@ logger = logging.getLogger(__name__)
 class RSSFetcher(BaseFetcher):
     """Fetch content from RSS/Atom feeds."""
 
-    @async_retry(max_attempts=3, min_wait=2.0, max_wait=20.0)
+    @async_retry(max_attempts=3, min_wait=2.0, max_wait=20.0, should_retry=is_transient_error)
     async def fetch(self) -> list[FetchedItem]:
-        """Parse the RSS feed and return normalized items."""
-        try:
-            await assert_public_http_url(self.source_url)
-            # Redirects are intentionally disabled to avoid public-to-private SSRF redirects.
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
-                response = await client.get(
-                    self.source_url,
-                    headers={
-                        "User-Agent": (
-                            "AI-News-Aggregator/0.1 "
-                            "(compatible; RSS fetcher; +https://example.local)"
-                        )
-                    },
-                )
-                response.raise_for_status()
-            feed = feedparser.parse(response.content)
-        except httpx.TimeoutException:
-            logger.error("Timeout fetching RSS feed %s", self.source_url)
-            return []
-        except httpx.HTTPStatusError as e:
-            logger.error("HTTP error fetching RSS feed %s: %s", self.source_url, e)
-            return []
-        except Exception as e:
-            logger.error("Failed to parse RSS feed %s: %s", self.source_url, e)
-            return []
+        """Parse the RSS feed and return normalized items.
+
+        Download failures raise: the fetch stage records them against the
+        source's health, instead of a dead feed looking like "0 new items".
+        """
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await get_public(
+                client,
+                self.source_url,
+                headers={
+                    "User-Agent": "AI-News-Aggregator/0.1 (compatible; RSS fetcher; +https://example.local)"
+                },
+            )
+            response.raise_for_status()
+        feed = feedparser.parse(response.content)
 
         items: list[FetchedItem] = []
         for entry in feed.entries[:50]:  # Limit to 50 entries per fetch

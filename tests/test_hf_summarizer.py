@@ -5,7 +5,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.summarizer.hf_summarizer import HFSummarizer, _is_transient_hf_error
+from src.retry import is_transient_error
+from src.summarizer.hf_summarizer import HFSummarizer
 
 
 def _fake_http_error(status_code: int) -> Exception:
@@ -19,12 +20,12 @@ def _fake_http_error(status_code: int) -> Exception:
     [(400, False), (402, False), (404, False), (429, True), (500, True), (503, True)],
 )
 def test_is_transient_hf_error_by_status_code(status_code, expected):
-    assert _is_transient_hf_error(_fake_http_error(status_code)) is expected
+    assert is_transient_error(_fake_http_error(status_code)) is expected
 
 
 def test_is_transient_hf_error_falls_back_to_type_without_response():
-    assert _is_transient_hf_error(ConnectionError("network blip")) is True
-    assert _is_transient_hf_error(ValueError("not retryable")) is False
+    assert is_transient_error(ConnectionError("network blip")) is True
+    assert is_transient_error(ValueError("not retryable")) is False
 
 
 @pytest.mark.asyncio

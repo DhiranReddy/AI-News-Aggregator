@@ -203,8 +203,13 @@ async def main() -> None:
             result = await NewsPipeline().run_once()
         finally:
             await close_db()
+        problems = []
         if result.get("ai_summaries_failed"):
-            sys.exit("Pipeline ran, but no article got an AI summary (see errors above).")
+            problems.append("no article got an AI summary")
+        if result.get("delivery_failures"):
+            problems.append(f"{result['delivery_failures']} deliveries failed")
+        if problems:
+            sys.exit(f"Pipeline ran, but {' and '.join(problems)} (see errors above).")
         logger.info("Pipeline run completed.")
         return
 
