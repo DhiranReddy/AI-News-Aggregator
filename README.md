@@ -340,6 +340,8 @@ npm run build      # tsc -b && vite build -> frontend/dist
 npm run preview    # serve the production build locally
 ```
 
+Google Analytics runs in production builds only, so local development never reaches the reports. Set `VITE_GA_ID` at build time to use a different GA4 property, or `VITE_GA_ID=` (empty) to switch analytics off. Page views are reported per route, because a single-page app only loads once.
+
 ## Docker Deployment
 
 `docker-compose.yml` runs three services: `app` (the API, internal-only), `scheduler` (runs the pipeline on a timer), and `frontend` (nginx serving the built SPA and reverse-proxying `/api/` to `app`). Only the `frontend` service publishes a port. The database is an external managed MongoDB (e.g. MongoDB Atlas) reached over the network via `DATABASE_URL` — there is no MongoDB container.

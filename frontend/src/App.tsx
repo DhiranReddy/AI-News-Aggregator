@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Routes, Route, NavLink } from "react-router-dom";
+import { Routes, Route, NavLink, useLocation } from "react-router-dom";
 import { api } from "./api";
+import { trackPageView } from "./analytics";
 import { useAuth } from "./auth";
 import Dashboard from "./pages/Dashboard";
 import Sources from "./pages/Sources";
@@ -22,11 +23,12 @@ const navLinks = [
 export default function App() {
   const { user, logout, loading } = useAuth();
   const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "offline">("checking");
-  const briefingPulse = [
-    { label: "Briefing pulse", value: "94%", detail: "signal quality is strong" },
-    { label: "Lead theme", value: "AI + policy", detail: "highest weight today" },
-    { label: "Next dispatch", value: "08:30", detail: "morning digest queued" },
-  ];
+  const { pathname } = useLocation();
+
+  // Client-side navigation doesn't reload the page, so report each route.
+  useEffect(() => {
+    trackPageView(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (!user) return;
@@ -90,78 +92,6 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
-        <section
-          className="card"
-          style={{
-            marginBottom: 18,
-            padding: 18,
-            background: "linear-gradient(135deg, rgba(245,242,236,0.98), rgba(234,230,222,0.96))",
-            borderColor: "rgba(23,37,52,0.5)",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <div>
-              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "var(--ink)" }}>
-                Command center
-              </div>
-              <h3 style={{ margin: "6px 0 0", color: "var(--ink)" }}>Your briefing is running with strong signal coverage.</h3>
-            </div>
-            <div style={{ color: "var(--ink)", fontSize: 13 }}>AI brief strategy · live</div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 16 }}>
-            {briefingPulse.map((item) => (
-              <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--ink)" }}>{item.label}</div>
-                <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: "var(--ink)" }}>{item.value}</div>
-                <p style={{ margin: "8px 0 0", color: "var(--ink)", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section
-          className="card"
-          style={{
-            marginBottom: 18,
-            padding: 18,
-            background: "linear-gradient(135deg, rgba(247,244,238,0.98), rgba(236,232,223,0.96))",
-            borderColor: "rgba(23,37,52,0.45)",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <div>
-              <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "var(--ink)" }}>
-                Why it stands out
-              </div>
-              <h3 style={{ margin: "6px 0 0", color: "var(--ink)" }}>A premium briefing system, not just another feed</h3>
-            </div>
-            <div style={{ color: "var(--ink)", fontSize: 13 }}>Built to feel decisive, curated, and operational.</div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-            {[
-              {
-                title: "Signal-first",
-                text: "The brief priorities what matters now instead of dumping every story equally.",
-              },
-              {
-                title: "Personalized",
-                text: "Interests, source trust, and reading patterns shape the final briefing for each user.",
-              },
-              {
-                title: "Decision-ready",
-                text: "Every screen is designed to help someone understand the story, the risk, and the action.",
-              },
-            ].map((item) => (
-              <div key={item.title} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--ink)" }}>{item.title}</div>
-                <p style={{ margin: "10px 0 0", color: "var(--ink)", lineHeight: 1.6, fontSize: 13 }}>{item.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/library" element={<Library />} />
