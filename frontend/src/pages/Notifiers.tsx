@@ -181,18 +181,19 @@ export default function Notifiers() {
                   <div className="notifier-icon">{ch.icon}</div>
                   <div className="notifier-info">
                     <h3>{ch.label}</h3>
-                    <p className="muted">{ch.description}</p>
                   </div>
                   <div className="notifier-status">
                     {cfg ? (
                       <span className="pill ok">Configured</span>
                     ) : globalStatus ? (
-                      <span className="pill ok">Active · shared config</span>
+                      <span className="pill ok">Shared config</span>
                     ) : (
                       <span className="pill warn">Not set up</span>
                     )}
                   </div>
                 </div>
+                {/* Full width, not squeezed beside the pill in the header row. */}
+                <p className="muted notifier-description">{ch.description}</p>
                 <div className="notifier-purpose"><b>How it helps</b><span>{ch.howItHelps}</span></div>
 
                 {globalStatus && (
