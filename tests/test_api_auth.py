@@ -6,13 +6,9 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
-from src.api.routers import auth as auth_module
 from src.api.routers.auth import MAX_FAILED_LOGIN_ATTEMPTS, _hash_token
 from src.db.models import User
 from tests.conftest import register_user
-
-# Captured at import, before conftest's autouse fixture swaps in an allow-all.
-REAL_SIGNUP_ALLOWED = auth_module._signup_allowed
 
 
 async def _register_with_password(api_client: httpx.AsyncClient, password: str) -> str:
@@ -98,17 +94,11 @@ async def test_database_stores_only_a_hash_of_the_token(api_client: httpx.AsyncC
 
 
 @pytest.mark.asyncio
-async def test_signups_close_to_unapproved_emails_once_an_account_exists(
-    api_client: httpx.AsyncClient, monkeypatch
-):
-    await register_user(api_client)  # an account exists
-    friend = f"friend-{secrets.token_hex(6)}@example.com"
-    monkeypatch.setattr(auth_module, "_signup_allowed", REAL_SIGNUP_ALLOWED)
-    monkeypatch.setattr(auth_module.config.app, "allowed_emails", [friend])
-
-    def body(email: str) -> dict:
-        return {"email": email, "password": "long-enough-password", "name": ""}
-
-    stranger = f"stranger-{secrets.token_hex(6)}@example.com"
-    assert (await api_client.post("/api/v1/auth/register", json=body(stranger))).status_code == 403
-    assert (await api_client.post("/api/v1/auth/register", json=body(friend))).status_code == 201
+async def test_anyone_can_register(api_client: httpx.AsyncClient):
+    """Sign-up is open: this is a product other people are meant to use."""
+    body = {
+        "email": f"newcomer-{secrets.token_hex(6)}@example.com",
+        "password": "long-enough-password",
+        "name": "Newcomer",
+    }
+    assert (await api_client.post("/api/v1/auth/register", json=body)).status_code == 201

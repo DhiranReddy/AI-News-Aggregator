@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { formatRelativeTime, titleCase } from "../format";
+import { formatRelativeTime, plural, titleCase } from "../format";
 import type { Article, Digest, Health, Interest, PipelineRun, PipelineStatus } from "../types";
 
 type BriefModeKey = "high-signal" | "balanced" | "deep-dive";
 
 const BRIEF_MODES: Array<{ key: BriefModeKey; label: string; summary: string; accent: string }> = [
   // Summaries describe what the pipeline does per mode (AggregationEngine.stories_per_topic).
-  { key: "high-signal", label: "High signal", summary: "Fast read: the top 3 stories per topic.", accent: "#d6ff3f" },
-  { key: "balanced", label: "Balanced", summary: "The standard number of stories per topic.", accent: "#7dd3fc" },
-  { key: "deep-dive", label: "Deep dive", summary: "Twice as many stories per topic.", accent: "#7dd3fc" },
+  { key: "high-signal", label: "High signal", summary: "Fast read: the top 3 stories per topic.", accent: "#e6592b" },
+  { key: "balanced", label: "Balanced", summary: "The standard number of stories per topic.", accent: "#e6592b" },
+  { key: "deep-dive", label: "Deep dive", summary: "Twice as many stories per topic.", accent: "#e6592b" },
 ];
 
 export default function Dashboard() {
@@ -218,7 +218,7 @@ export default function Dashboard() {
           </h1>
           <p>
             {feedCards.length > 0
-              ? `${feedCards.length} stories from ${health?.sources_count || 0} live sources.`
+              ? `${plural(feedCards.length, "story", "stories")} from ${plural(health?.sources_count || 0, "live source", "live sources")}.`
               : "Add topics and scan to start receiving AI-curated briefings."}
           </p>
         </div>
@@ -321,7 +321,7 @@ export default function Dashboard() {
             <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "var(--ink)" }}>
               Personalization
             </div>
-            <h3 style={{ margin: "6px 0 0", color: "var(--ink)" }}>Why this briefing matches you</h3>
+            <h3 style={{ margin: "6px 0 0", color: "var(--ink)" }}>Rank stories by your interests and watchlist</h3>
           </div>
           <button
             type="button"
@@ -338,20 +338,6 @@ export default function Dashboard() {
           >
             {personalizationEnabled ? "Personalization on" : "Personalization off"}
           </button>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginTop: 14 }}>
-          <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--ink)" }}>Mode</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8, color: "var(--ink)" }}>{modeMeta.label}</div>
-          </div>
-          <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--ink)" }}>Focus</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8, color: "var(--ink)" }}>{activeInterests.length} active interests</div>
-          </div>
-          <div className="card" style={{ padding: 14, background: "rgba(255,255,255,0.24)" }}>
-            <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--ink)" }}>Signal</div>
-            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8, color: "var(--ink)" }}>{health?.sources_count ?? 0} live sources</div>
-          </div>
         </div>
       </section>
 
@@ -422,8 +408,8 @@ export default function Dashboard() {
         style={{
           marginBottom: 20,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(15,23,42,0.7), rgba(248,113,113,0.08))",
-          borderColor: "rgba(252,165,165,0.4)",
+          // Was a dark navy gradient carrying dark text — unreadable. Plain card.
+          background: "var(--cream)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -449,11 +435,11 @@ export default function Dashboard() {
                     width: `${(item.count / topTrendCount) * 100}%`,
                     height: "100%",
                     borderRadius: 999,
-                    background: "linear-gradient(90deg, rgba(223,233,191,0.95), rgba(125,211,252,0.9), rgba(223,233,191,0.82))",
+                    background: "#e6592b",
                   }}
                 />
               </div>
-              <p style={{ margin: "10px 0 0", color: "#172534", fontSize: 12, lineHeight: 1.5 }}>{item.count === 1 ? "story" : "stories"} tagged with this theme</p>
+              <p style={{ margin: "10px 0 0", color: "var(--muted)", fontSize: 12, lineHeight: 1.5 }}>{item.count === 1 ? "story" : "stories"} tagged with this theme</p>
             </div>
           ))}
         </div>
@@ -501,7 +487,7 @@ export default function Dashboard() {
           {status?.status === "running"
             ? "Scan in progress"
             : totalFetched > 0
-            ? `${totalFetched} articles · ${totalDigests} digests`
+            ? `${plural(totalFetched, "article", "articles")} · ${plural(totalDigests, "digest", "digests")}`
             : "No data yet"}
         </span>
       </div>
@@ -535,30 +521,6 @@ export default function Dashboard() {
         ))}
       </section>
 
-      <section className="dashboard-bottom">
-        <div className="quiet-card">
-          <span>THE QUIET CORNER</span>
-          <h3>Less noise, more knowing.</h3>
-          <p>
-            {activeInterests.length > 0
-              ? `${activeInterests.length} interests are currently shaping what you see. ${
-                  totalFetched > 0 ? `Last scan found ${totalFetched} articles.` : ""
-                }`
-              : "Choose a few interests to begin tuning your feed."}
-          </p>
-        </div>
-        <div className="activity">
-          <span>DAILY ACTIVITY</span>
-          <p>
-            <b>{digests.length}</b> live digests currently in your library
-          </p>
-          <div>
-            {Array.from({ length: 7 }).map((_, i) => (
-              <i key={i} style={{ height: `${30 + Math.sin(i * 1.2) * 40}%` }} />
-            ))}
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

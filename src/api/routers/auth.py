@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
 from src.api.schemas import UserResponse
-from src.config import config
 from src.db.models import User
 
 logger = logging.getLogger(__name__)
@@ -84,19 +83,6 @@ class AuthDependency:
 get_current_user = AuthDependency()
 
 
-async def get_current_admin(user: User = Depends(get_current_user)) -> User:
-    """Require an explicitly configured administrator for operational routes.
-
-    Failing closed when ``ADMIN_EMAILS`` is empty prevents a public deployment
-    from accidentally granting source and pipeline control to every account.
-    """
-    if user.email.lower() not in config.app.admin_emails:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Administrator access required"
-        )
-    return user
-
-
 def _generate_token() -> str:
     return "antok_" + secrets.token_hex(32)
 
@@ -109,19 +95,6 @@ def _hash_token(token: str) -> str:
     sessions.
     """
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-
-async def _signup_allowed(email: str) -> bool:
-    """The first account (the owner) can always register; after that only
-    addresses listed in ADMIN_EMAILS or ALLOWED_EMAILS.
-
-    The API is public, and accounts without their own notification channels
-    get digests through the owner's, so open sign-up let anyone who found
-    the URL use them (and the owner's SMTP account via test sends).
-    """
-    if email in config.app.admin_emails or email in config.app.allowed_emails:
-        return True
-    return await User.find_one({}) is None
 
 
 def _hash_password(password: str) -> str:
@@ -157,13 +130,6 @@ def _verify_password(password: str, stored: str) -> bool:
 @router.post("/register", status_code=201)
 async def register(req: RegisterRequest) -> UserResponse:
     """Register a new user account."""
-    # Checked before the duplicate-email lookup, so strangers can't probe
-    # which addresses already have accounts.
-    if not await _signup_allowed(req.email):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Sign-ups are closed. Ask the administrator to add your email.",
-        )
     existing = await User.find_one({"email": req.email.lower().strip()})
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { formatRelativeTime } from "../format";
+import { formatRelativeTime, plural } from "../format";
 import type { Source } from "../types";
 
 export default function Sources() {
@@ -66,29 +66,29 @@ export default function Sources() {
   const unhealthyCount = sources.filter((s) => s.health_status === "unhealthy").length;
   const totalArticles = sources.reduce((sum, s) => sum + (s.last_item_count || 0), 0);
   const activeCategories = [...new Set(sources.flatMap((s) => s.categories || []))];
-  const topSources = [...sources]
-    .sort((a, b) => (Number(b.trust_weight || 0) + (b.last_item_count || 0) * 0.1) - (Number(a.trust_weight || 0) + (a.last_item_count || 0) * 0.1))
-    .slice(0, 3);
   const coverageSnapshot = [
     {
       label: "Healthy coverage",
       value: `${healthyCount}`,
       detail: healthyCount > 0 ? "sources are delivering clean, fresh signals" : "no healthy feeds are active yet",
-      accent: "#d6ff3f",
     },
     {
       label: "Category spread",
       value: `${activeCategories.length}`,
-      detail: activeCategories.length > 0 ? "active topic clusters in the brief" : "add categories to widen the briefing",
-      accent: "#7dd3fc",
+      detail: activeCategories.length > 0 ? "categories across your sources" : "add categories to widen the briefing",
     },
     {
-      label: "Article velocity",
+      label: "Items in last fetch",
       value: `${totalArticles}`,
-      detail: totalArticles > 0 ? "new items available for the next scan" : "awaiting first source fetch",
-      accent: "#d6ff3f",
+      detail: totalArticles > 0 ? "items the most recent fetch returned" : "awaiting first source fetch",
     },
   ];
+  // Ranked by what each source actually returned last fetch. (The old score
+  // here — trust_weight * 50 + health + items * 0.8 — was a made-up percentage.)
+  const topSources = [...sources]
+    .sort((a, b) => (b.last_item_count || 0) - (a.last_item_count || 0))
+    .slice(0, 3);
+  const busiestFetch = Math.max(1, ...topSources.map((s) => s.last_item_count || 0));
 
   return (
     <div>
@@ -100,7 +100,7 @@ export default function Sources() {
             <span className="pill bad">{unhealthyCount} unhealthy</span>
           )}
           <span className="pill" style={{ background: "#edf2df" }}>
-            {totalArticles} articles
+            {plural(totalArticles, "article", "articles")}
           </span>
           <button className="scan-button" onClick={() => setShowForm(!showForm)}>
             {showForm ? "Cancel" : "+ Add source"}
@@ -133,13 +133,14 @@ export default function Sources() {
           {coverageSnapshot.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
-              <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
+              <div style={{ fontSize: 26, fontWeight: 800, marginTop: 10, color: "var(--ink)" }}>{item.value}</div>
               <p style={{ margin: "8px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
         </div>
       </section>
 
+      {topSources.length > 0 && (
       <section
         className="card"
         style={{
@@ -152,40 +153,38 @@ export default function Sources() {
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
             <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Source trust
+              Source output
             </div>
             <h3 style={{ margin: "6px 0 0" }}>Which sources are shaping the signal</h3>
           </div>
           <div style={{ color: "#172534", fontSize: 13 }}>
-            Signal quality is weighted by source freshness, health, and trust.
+            Ranked by how many items each source returned in its last fetch.
           </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 16 }}>
-          {topSources.map((source) => {
-            const trustScore = Math.min(99, Math.round(((source.trust_weight || 1) * 50) + ((source.health_status === "healthy" ? 25 : 0) + (source.last_item_count || 0) * 0.8)));
-            return (
-              <div key={source.id} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
-                <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{source.name}</div>
-                <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "#d6ff3f" }}>{trustScore}%</div>
-                <div style={{ height: 9, borderRadius: 999, overflow: "hidden", background: "rgba(23,37,52,0.08)", marginTop: 12 }}>
-                  <div
-                    style={{
-                      width: `${trustScore}%`,
-                      height: "100%",
-                      borderRadius: 999,
-                      background: "linear-gradient(90deg, #d6ff3f, #7dd3fc)",
-                    }}
-                  />
-                </div>
-                <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>
-                  {source.source_type.toUpperCase()} · {source.health_status || "unknown"}
-                </p>
+          {topSources.map((source) => (
+            <div key={source.id} style={{ border: "1px solid rgba(23,37,52,0.18)", background: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 14 }}>
+              <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{source.name}</div>
+              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "var(--ink)" }}>{source.last_item_count || 0}</div>
+              <div style={{ height: 9, borderRadius: 999, overflow: "hidden", background: "rgba(23,37,52,0.08)", marginTop: 12 }}>
+                <div
+                  style={{
+                    width: `${((source.last_item_count || 0) / busiestFetch) * 100}%`,
+                    height: "100%",
+                    borderRadius: 999,
+                    background: "#e6592b",
+                  }}
+                />
               </div>
-            );
-          })}
+              <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>
+                {source.source_type.toUpperCase()} · {source.health_status || "unknown"}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
+      )}
 
       {error && <p className="muted">{error}</p>}
 

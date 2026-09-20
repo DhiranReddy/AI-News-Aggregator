@@ -20,3 +20,8 @@ export function formatRelativeTime(dateStr: string): string {
   const diffDay = Math.floor(diffHr / 24);
   return `${diffDay}d ago`;
 }
+
+// "1 story" / "2 stories" — the UI used to print "1 stories" and "1 digests".
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}

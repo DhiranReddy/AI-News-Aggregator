@@ -203,13 +203,6 @@ class AppConfig:
             _get_csv("CORS_ORIGINS") or ["http://localhost:5174", "http://127.0.0.1:5174"]
         )
     )
-    admin_emails: list[str] = field(
-        default_factory=lambda: [email.lower() for email in _get_csv("ADMIN_EMAILS")]
-    )
-    # Besides ADMIN_EMAILS, who may sign up once the first account exists.
-    allowed_emails: list[str] = field(
-        default_factory=lambda: [email.lower() for email in _get_csv("ALLOWED_EMAILS")]
-    )
 
 
 @dataclass

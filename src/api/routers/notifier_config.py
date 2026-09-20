@@ -235,25 +235,18 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
         elif channel == "email":
             from src.notifiers.email_notifier import EmailNotifier
 
-            # SMTP account is global; the recipient is per-user (defaulting to
-            # the account email when no explicit "send to" address is saved).
-            recipients = [
-                addr.strip()
-                for addr in str(config.config_data.get("to_email", "")).split(",")
-                if addr.strip()
-            ]
-            if not recipients and user.email:
-                recipients = [user.email]
-            if not recipients:
+            # The SMTP account is the app's own, so it only ever mails the
+            # address this account signed up with (see notifiers/factory.py).
+            if not user.email:
                 raise HTTPException(status_code=400, detail="No recipient email address set")
 
-            notifier = EmailNotifier(to_emails=recipients)
+            notifier = EmailNotifier(to_emails=[user.email])
             if not notifier.is_configured():
                 raise HTTPException(
                     status_code=400,
                     detail=(
-                        "Server email (SMTP) is not configured; ask the administrator "
-                        "to set SMTP credentials before sending email digests."
+                        "Server email (SMTP) is not configured; set SMTP credentials "
+                        "before sending email digests."
                     ),
                 )
             ok, error = await notifier.send_digest(

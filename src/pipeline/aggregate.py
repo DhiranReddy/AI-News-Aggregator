@@ -204,12 +204,16 @@ class DigestDistributor:
     async def _notifiers_for_target(
         self, user_id: str | None
     ) -> tuple[str | None, list[BaseNotifier]]:
-        """Return (recipient key, notifiers): the user's own Dispatch channels,
-        else the global ones under the shared key None so they get one message."""
+        """Return (recipient key, notifiers) for one target.
+
+        A user gets only the channels they set up themselves. Sign-up is open,
+        so falling back to the env-configured channels would send a stranger's
+        digests to the owner's Telegram/Discord/Slack and TO_EMAILS. Those
+        channels serve the global (sources.yaml) target alone; a user with no
+        channel of their own still gets digests in the app.
+        """
         if user_id is not None:
-            user_notifiers = await get_user_configured_notifiers(user_id)
-            if user_notifiers:
-                return user_id, user_notifiers
+            return user_id, await get_user_configured_notifiers(user_id)
         return None, self.notifiers
 
 

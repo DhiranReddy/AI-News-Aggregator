@@ -347,15 +347,15 @@ Google Analytics runs in production builds only, so local development never reac
 `docker-compose.yml` runs three services: `app` (the API, internal-only), `scheduler` (runs the pipeline on a timer), and `frontend` (nginx serving the built SPA and reverse-proxying `/api/` to `app`). Only the `frontend` service publishes a port. The database is an external managed MongoDB (e.g. MongoDB Atlas) reached over the network via `DATABASE_URL` — there is no MongoDB container.
 
 ```bash
-cp .env.example .env   # set DATABASE_URL, ADMIN_EMAILS, CORS_ORIGINS, and provider credentials
+cp .env.example .env   # set DATABASE_URL, CORS_ORIGINS, and provider credentials
 docker compose up --build -d
 ```
 
 The app is then reachable at `http://localhost/` (nginx on port 80). Put it behind a TLS-terminating reverse proxy/load balancer before exposing it to the internet. `sources.yaml` and `blocked_keywords.txt` are bind-mounted into `app`/`scheduler` so you can edit them without rebuilding the image. Data lives in your managed MongoDB; configure and test its backups before launch.
 
-Operational routes for sources, pipeline runs, source health, and global notifier configuration require an account whose email appears in `ADMIN_EMAILS`. This setting intentionally fails closed when no administrator is configured.
+Sign-up is open to anyone, and every account has the same rights: manage sources, run scans, and read delivery history. There are no admin accounts.
 
-Sign-up is open only until the first account exists (that's you). After that, only addresses in `ADMIN_EMAILS` or `ALLOWED_EMAILS` can register, so someone who finds your public URL can't create an account that receives digests through your notification channels. API tokens are stored as SHA-256 hashes, never in plain text.
+Each account only ever delivers through the channels it sets up itself, and the shared mail account only sends to the address an account registered with — so a new user can't route digests to the operator's Telegram/Discord/Slack, or send mail to a third party. The channels in `.env` (`TO_EMAILS`, `TELEGRAM_*`, `DISCORD_*`, `SLACK_*`) receive only the global `sources.yaml` topics. API tokens are stored as SHA-256 hashes, never in plain text.
 
 ## Pre-configured Sources (19)
 
