@@ -5,7 +5,7 @@ from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
-from src.api.routers.auth import get_current_admin
+from src.api.routers.auth import get_current_user
 from src.api.schemas import PipelineRunResponse, PipelineStatus
 from src.api.state import (
     is_pipeline_running,
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/pipeline", tags=["Pipeline"])
 
 
 @router.get("/status", response_model=PipelineStatus)
-async def get_pipeline_status(_=Depends(get_current_admin)):
+async def get_pipeline_status(_=Depends(get_current_user)):
     """Get the current pipeline status.
 
     In-memory state only reflects what *this process* has seen, and resets
@@ -66,7 +66,7 @@ async def _run_pipeline_in_background(run_id: str) -> None:
 
 
 @router.post("/run", response_model=PipelineStatus)
-async def trigger_pipeline(background_tasks: BackgroundTasks, _=Depends(get_current_admin)):
+async def trigger_pipeline(background_tasks: BackgroundTasks, _=Depends(get_current_user)):
     """Queue a news scan and return immediately with its running status."""
     if is_pipeline_running():
         raise HTTPException(status_code=409, detail="Pipeline is already running")
@@ -86,7 +86,7 @@ async def trigger_pipeline(background_tasks: BackgroundTasks, _=Depends(get_curr
 async def list_pipeline_runs(
     limit: int = Query(12, ge=1, le=50),
     status_filter: Optional[str] = Query(None, alias="status"),
-    _=Depends(get_current_admin),
+    _=Depends(get_current_user),
 ):
     """Return recent persistent scan records for the UI and operations review."""
     query: dict = {}
@@ -118,7 +118,7 @@ async def list_pipeline_runs(
 
 
 @router.get("/runs/{run_id}", response_model=PipelineRunResponse)
-async def get_pipeline_run_detail(run_id: str, _=Depends(get_current_admin)):
+async def get_pipeline_run_detail(run_id: str, _=Depends(get_current_user)):
     """Return detailed telemetry for a single pipeline run."""
     run = await PipelineRun.get(run_id)
     if not run:
@@ -140,7 +140,7 @@ async def get_pipeline_run_detail(run_id: str, _=Depends(get_current_admin)):
 
 
 @router.post("/preview", response_model=dict)
-async def preview_pipeline(_=Depends(get_current_admin)):
+async def preview_pipeline(_=Depends(get_current_user)):
     """Run the pipeline without sending notifications or marking articles digested."""
     pipeline = NewsPipeline()
     digests = await pipeline.preview()

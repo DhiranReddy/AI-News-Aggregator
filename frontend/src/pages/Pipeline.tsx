@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { plural } from "../format";
 import type { PipelineRun, PipelineStatus } from "../types";
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
@@ -50,27 +51,27 @@ export default function Pipeline() {
 
   const runStatus = STATUS_LABELS[status?.status || "idle"] || STATUS_LABELS.idle;
   const recentRun = runs[0];
-  const confidenceScore = recentRun
-    ? Math.min(99, Math.max(25, 50 + (recentRun.digests_created || 0) * 8 - (recentRun.summarizer_failures || 0) * 6))
-    : 0;
+  // Counts the run actually recorded. (The old "scan confidence" here was
+  // 50 + digests * 8 - failures * 6, a number with no meaning behind it.)
   const engineSummary = [
-    {
-      label: "Scan confidence",
-      value: `${Math.round(confidenceScore)}%`,
-      detail: recentRun ? "The current pipeline is healthy enough to proceed with the brief." : "No scan data available yet.",
-      accent: "#d6ff3f",
-    },
     {
       label: "Articles processed",
       value: String(recentRun?.fetched_articles || 0),
       detail: recentRun ? "Items captured in the latest scan" : "Awaiting first run",
-      accent: "#7dd3fc",
+    },
+    {
+      label: "AI summaries",
+      value: String(recentRun ? recentRun.summarized_articles - recentRun.fallback_summaries : 0),
+      detail: !recentRun?.summarized_articles
+        ? "no summaries recorded for this run"
+        : recentRun.fallback_summaries
+          ? `${recentRun.fallback_summaries} fell back to plain text`
+          : "every summary came from the model",
     },
     {
       label: "Digest yield",
       value: String(recentRun?.digests_created || 0),
       detail: recentRun ? "Briefs generated from the latest fetch" : "No digests generated yet",
-      accent: "#7dd3fc",
     },
   ];
 
@@ -137,16 +138,16 @@ export default function Pipeline() {
         style={{
           marginBottom: 28,
           padding: 18,
-          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(191,212,238,0.14))",
+          background: "linear-gradient(135deg, rgba(248,245,240,0.98), rgba(237,232,224,0.96))",
           borderColor: "rgba(23,37,52,0.35)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <div>
             <div style={{ fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "#364a5d" }}>
-              Engine confidence
+              Latest scan
             </div>
-            <h3 style={{ margin: "6px 0 0" }}>How reliable this brief is right now</h3>
+            <h3 style={{ margin: "6px 0 0" }}>What the last run produced</h3>
           </div>
           <div style={{ color: "#172534", fontSize: 13 }}>
             A quick look at the health of the current scan pipeline.
@@ -157,7 +158,7 @@ export default function Pipeline() {
           {engineSummary.map((item) => (
             <div key={item.label} style={{ border: "1px solid rgba(23,37,52,0.15)", background: "rgba(255,255,255,0.22)", borderRadius: 16, padding: 14 }}>
               <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "#364a5d" }}>{item.label}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: item.accent }}>{item.value}</div>
+              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 10, color: "var(--ink)" }}>{item.value}</div>
               <p style={{ margin: "10px 0 0", color: "#172534", lineHeight: 1.5, fontSize: 12 }}>{item.detail}</p>
             </div>
           ))}
@@ -196,7 +197,7 @@ export default function Pipeline() {
                     </div>
                     <time>
                       {run.fetched_articles > 0
-                        ? `${run.fetched_articles} articles · ${run.digests_created} digests`
+                        ? `${plural(run.fetched_articles, "article", "articles")} · ${plural(run.digests_created, "digest", "digests")}`
                         : run.status === "running"
                         ? "In progress"
                         : "No articles"}

@@ -49,11 +49,11 @@ const CHANNELS: ChannelInfo[] = [
     key: "email",
     label: "Email",
     icon: "📧",
-    description: "Receive your digest as a rich HTML email from the Vector Daily mailer.",
+    description: "Receive your digest as a rich HTML email at your account address.",
     howItHelps: "Each finished digest lands in your inbox with summaries, images, and source links.",
-    fields: [
-      { name: "to_email", label: "Send digests to", type: "email", placeholder: "you@example.com", help: "Defaults to your account email. Separate multiple addresses with commas." },
-    ],
+    // No recipient field: the shared sending account only ever mails the
+    // address you signed up with, so it can't be used to mail anyone else.
+    fields: [],
   },
 ];
 
@@ -69,9 +69,13 @@ export default function Notifiers() {
 
   async function loadConfigs() {
     try {
-      const [configs, global] = await Promise.all([api.notifierConfigs(), api.globalNotifiers()]);
-      setConfigs(configs);
-      setGlobalNotifiers(global);
+      setConfigs(await api.notifierConfigs());
+      try {
+        // Which channels this server can send through at all.
+        setGlobalNotifiers(await api.globalNotifiers());
+      } catch {
+        setGlobalNotifiers([]);
+      }
     } catch (e) {
       setError(String(e));
     } finally {
@@ -96,7 +100,7 @@ export default function Notifiers() {
     return configs.find((c) => c.channel === channel);
   }
 
-  function getGlobalStatus(channel: string): NotifierStatus | undefined {
+  function getServerChannel(channel: string): NotifierStatus | undefined {
     return globalNotifiers.find((n) => n.name.toLowerCase() === channel && n.configured);
   }
 
@@ -172,8 +176,9 @@ export default function Notifiers() {
         <div className="notifier-grid">
           {CHANNELS.map((ch) => {
             const cfg = getConfig(ch.key);
-            const globalStatus = !cfg ? getGlobalStatus(ch.key) : undefined;
+            const serverCanSend = getServerChannel(ch.key) !== undefined;
             const isExpanded = expanded[ch.key] || false;
+            const isToggleOnly = ch.fields.length === 0;
 
             return (
               <div className={`card notifier-card ${cfg ? "configured" : ""}`} key={ch.key}>
@@ -185,33 +190,33 @@ export default function Notifiers() {
                   <div className="notifier-status">
                     {cfg ? (
                       <span className="pill ok">Configured</span>
-                    ) : globalStatus ? (
-                      <span className="pill ok">Shared config</span>
                     ) : (
                       <span className="pill warn">Not set up</span>
                     )}
                   </div>
                 </div>
                 {/* Full width, not squeezed beside the pill in the header row. */}
-                <p className="muted notifier-description">{ch.description}</p>
+                <p className="muted notifier-description">
+                  {ch.key === "email" && user?.email
+                    ? `Receive your digest as a rich HTML email at ${user.email}.`
+                    : ch.description}
+                </p>
                 <div className="notifier-purpose"><b>How it helps</b><span>{ch.howItHelps}</span></div>
 
-                {globalStatus && (
+                {!cfg && ch.key === "email" && !serverCanSend && (
                   <p className="muted" style={{ fontSize: 12, margin: "0 0 14px" }}>
-                    You haven't set up your own {ch.label} connection, but digests are already
-                    being delivered through the server's shared configuration below. Add your own
-                    to use a different destination instead.
+                    This server has no mail account configured, so email digests can't be sent yet.
                   </p>
                 )}
 
-                {(cfg || globalStatus) && (
+                {cfg && ch.fields.length > 0 && (
                   <div className="configured-values">
-                    <span>{cfg ? "Saved configuration" : "Shared configuration in use"}</span>
+                    <span>Saved configuration</span>
                     {ch.fields.map((field) => (
                       <div key={field.name}>
                         <b>{field.label}:</b>{" "}
                         <code>
-                          {formatValue((cfg ?? globalStatus)?.config_data?.[field.name])}
+                          {formatValue(cfg?.config_data?.[field.name])}
                         </code>
                       </div>
                     ))}
@@ -223,30 +228,35 @@ export default function Notifiers() {
                     <button className="btn" onClick={() => testChannel(ch.key)}>
                       Send test
                     </button>
-                    <button className="btn" onClick={() => toggleExpand(ch.key)}>
-                      {isExpanded ? "Cancel" : "Edit"}
-                    </button>
+                    {/* Nothing to fill in for a channel with no fields (email
+                        goes to your account address), so it's just on/off. */}
+                    {!isToggleOnly && (
+                      <button className="btn" onClick={() => toggleExpand(ch.key)}>
+                        {isExpanded ? "Cancel" : "Edit"}
+                      </button>
+                    )}
                     <button className="btn" onClick={() => deleteConfig(ch.key)}>
-                      Remove
+                      {isToggleOnly ? "Turn off" : "Remove"}
                     </button>
                   </div>
                 )}
 
                 {!cfg && (
                   <div className="notifier-actions">
-                    <button className="btn primary" onClick={() => toggleExpand(ch.key)}>
-                      {globalStatus ? "Use my own instead" : "Configure"}
+                    <button
+                      className="btn primary"
+                      disabled={isToggleOnly && !serverCanSend}
+                      onClick={() => (isToggleOnly ? saveConfig(ch.key, {}) : toggleExpand(ch.key))}
+                    >
+                      {isToggleOnly ? "Turn on" : "Configure"}
                     </button>
                   </div>
                 )}
 
-                {isExpanded && (
+                {isExpanded && !isToggleOnly && (
                   <NotifierForm
                     channel={ch}
-                    initialData={
-                      (cfg?.config_data as Record<string, unknown>) ||
-                      (ch.key === "email" && user?.email ? { to_email: user.email } : {})
-                    }
+                    initialData={(cfg?.config_data as Record<string, unknown>) || {}}
                     onSave={(data) => saveConfig(ch.key, data)}
                     onCancel={() => toggleExpand(ch.key)}
                   />

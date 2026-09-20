@@ -107,17 +107,6 @@ async def api_client():
         yield client
 
 
-@pytest.fixture(autouse=True)
-def _open_signups(monkeypatch):
-    """API tests register many throwaway accounts; the real sign-up rule
-    (closed after the first account) is exercised in test_api_auth."""
-
-    async def allow(email: str) -> bool:
-        return True
-
-    monkeypatch.setattr("src.api.routers.auth._signup_allowed", allow)
-
-
 async def register_user(api_client: httpx.AsyncClient) -> str:
     """Register a fresh user via the real endpoint and return their bearer token."""
     import secrets
@@ -148,6 +137,8 @@ _DB_BACKED_MODULES = (
     os.path.join("tests", "test_pipeline_lock"),
     os.path.join("tests", "test_interest_scope"),
     os.path.join("tests", "test_brief_mode"),
+    os.path.join("tests", "test_api_access"),
+    os.path.join("tests", "test_public_signup_isolation"),
 )
 
 

@@ -241,10 +241,6 @@ class InterestCreate(BaseModel):
 class NotifierStatus(BaseModel):
     name: str
     configured: bool
-    # Masked global (.env-configured) values, present only when `configured`
-    # is true — lets the UI show what's actually delivering when a user
-    # hasn't set up their own per-user config for this channel.
-    config_data: dict = {}
 
 
 class NotificationAttemptResponse(BaseModel):
