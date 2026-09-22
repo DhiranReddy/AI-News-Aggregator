@@ -39,6 +39,8 @@ class SourceResponse(BaseModel):
     url: str
     categories: list[str]
     enabled: bool
+    # None for the shared feeds; the UI only offers edit/remove on your own.
+    user_id: Optional[str] = None
     freshness_hours: Optional[float] = None
     trust_weight: float = 1.0
     require_published_date: Optional[bool] = None

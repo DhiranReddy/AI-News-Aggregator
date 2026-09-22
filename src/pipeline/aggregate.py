@@ -72,7 +72,13 @@ class DigestDistributor:
 
         for target in targets:
             await self.aggregator.load_interests(target["user_id"])
-            grouped = self.aggregator.match_articles_to_interests(article_dicts)
+            # Shared feeds reach everyone; a source someone added is theirs alone.
+            visible = [
+                article
+                for article in article_dicts
+                if article["source_user_id"] in (None, target["user_id"])
+            ]
+            grouped = self.aggregator.match_articles_to_interests(visible)
             if not grouped:
                 logger.info("No articles matched interests for %s", target["label"])
                 continue
@@ -273,6 +279,8 @@ async def _to_article_dict(article) -> dict:
         "is_fallback": article.ai_summary_fallback,
         "feedback_score": article.feedback_score,
         "source_name": source_name,
+        # None for the shared feeds; otherwise only that account sees it.
+        "source_user_id": source.user_id if source else None,
         "source_categories": source.categories if source else [],
         "source_trust_weight": source.trust_weight if source else 1.0,
         "author": article.author,

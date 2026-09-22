@@ -32,8 +32,9 @@ class SourceRepository:
         freshness_hours: Optional[float] = None,
         trust_weight: float = 1.0,
         require_published_date: Optional[bool] = None,
+        user_id: Optional[str] = None,
     ) -> Source:
-        """Create or update a source by URL."""
+        """Create or update a source by URL (user_id None = shared feed)."""
         source = await Source.find_one({"url": url})
         if source:
             source.name = name
@@ -43,6 +44,7 @@ class SourceRepository:
             source.freshness_hours = freshness_hours
             source.trust_weight = trust_weight
             source.require_published_date = require_published_date
+            source.user_id = user_id
             await source.save()
         else:
             source = Source(
@@ -54,6 +56,7 @@ class SourceRepository:
                 freshness_hours=freshness_hours,
                 trust_weight=trust_weight,
                 require_published_date=require_published_date,
+                user_id=user_id,
             )
             await source.insert()
         return source

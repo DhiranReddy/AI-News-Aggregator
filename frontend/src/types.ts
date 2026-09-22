@@ -5,6 +5,7 @@ export interface Source {
   url: string;
   categories: string[];
   enabled: boolean;
+  user_id?: string | null; // null = shared feed from sources.yaml
   freshness_hours?: number | null;
   trust_weight: number;
   health_status?: string;
