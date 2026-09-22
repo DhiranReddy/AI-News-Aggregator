@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from src.api.routers.auth import get_current_user
 from src.api.schemas import InterestCreate, InterestResponse
 from src.db.models import Interest, User
+from src.pipeline.aggregate import build_starter_digest
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/interests", tags=["Interests"])
@@ -76,6 +77,11 @@ async def create_interest(
         user_id=str(user.id),
     )
     await doc.insert()
+    try:
+        # Show them something now instead of after the next scheduled run.
+        await build_starter_digest(str(user.id), doc.name)
+    except Exception as e:  # noqa: BLE001 - a bonus digest must not fail the save
+        logger.warning("Could not build a starter digest for %r: %s", doc.name, e)
     return InterestResponse(
         name=doc.name,
         keywords=doc.keywords,

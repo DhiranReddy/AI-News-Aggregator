@@ -151,6 +151,9 @@ class EmailConfig:
     smtp_user: Optional[str] = field(default_factory=lambda: os.getenv("SMTP_USER"))
     smtp_password: Optional[str] = field(default_factory=lambda: os.getenv("SMTP_PASSWORD"))
     from_email: Optional[str] = field(default_factory=lambda: os.getenv("FROM_EMAIL"))
+    # A sender name and a real reply address keep mail out of spam folders.
+    from_name: str = field(default_factory=lambda: os.getenv("FROM_NAME", "Vector Daily"))
+    reply_to: Optional[str] = field(default_factory=lambda: os.getenv("REPLY_TO"))
     to_emails: list[str] = field(default_factory=lambda: _get_csv("TO_EMAILS"))
 
 
@@ -198,6 +201,10 @@ class AppConfig:
     # All interfaces is required inside containers; nginx/the platform front it.
     api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))  # nosec B104
     api_port: int = field(default_factory=lambda: _get_int("API_PORT", 8000))
+    # Where password-reset and verification links should point (the frontend).
+    app_base_url: str = field(
+        default_factory=lambda: os.getenv("APP_BASE_URL", "http://localhost:5174").rstrip("/")
+    )
     cors_origins: list[str] = field(
         default_factory=lambda: (
             _get_csv("CORS_ORIGINS") or ["http://localhost:5174", "http://127.0.0.1:5174"]

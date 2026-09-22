@@ -108,6 +108,7 @@ export interface UserProfile {
   email: string;
   name: string;
   api_token?: string; // only present in sign-up and login responses
+  email_verified?: boolean;
   created_at?: string | null;
 }
 

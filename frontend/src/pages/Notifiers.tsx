@@ -292,7 +292,76 @@ export default function Notifiers() {
           </table>
         </div>
       )}
+
+      <AccountSection />
     </div>
+  );
+}
+
+/** What the app keeps, and the way out. Both belong next to the delivery settings. */
+function AccountSection() {
+  const { user, logout } = useAuth();
+  const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await api.deleteAccount(password);
+      logout();
+    } catch (err) {
+      setError(String(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="page-head" style={{ marginTop: 40 }}>
+        <h2>Your account &amp; data</h2>
+      </div>
+      <div className="card">
+        <p style={{ marginTop: 0 }}>
+          Vector Daily stores your email address, the topics and sources you add, the briefings built for you,
+          and the delivery details you enter above. Nothing is sold or shared, and briefings only go to the
+          channels you set up yourself.
+        </p>
+        <p className="muted" style={{ fontSize: 13 }}>
+          Signed in as {user?.email}.
+        </p>
+        {confirming ? (
+          <form onSubmit={remove} className="field" style={{ maxWidth: 360 }}>
+            <label>Confirm your password to delete everything</label>
+            <input
+              className="input"
+              type="password"
+              required
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Your password"
+            />
+            {error && <small className="error-text">{error}</small>}
+            <div className="notifier-actions">
+              <button className="btn danger" type="submit" disabled={busy}>
+                {busy ? "Deleting…" : "Delete my account"}
+              </button>
+              <button className="btn" type="button" onClick={() => setConfirming(false)}>
+                Keep my account
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button className="btn" onClick={() => setConfirming(true)}>
+            Delete my account
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 

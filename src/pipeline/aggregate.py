@@ -14,7 +14,7 @@ import logging
 
 from src.aggregator.engine import AggregationEngine
 from src.config import config
-from src.db.models import Interest, User
+from src.db.models import Article, Digest, Interest, User
 from src.db.repository import ArticleRepository, DigestRepository
 from src.notifiers.base import BaseNotifier
 from src.notifiers.factory import get_user_configured_notifiers
@@ -221,6 +221,50 @@ class DigestDistributor:
         if user_id is not None:
             return user_id, await get_user_configured_notifiers(user_id)
         return None, self.notifiers
+
+
+async def build_starter_digest(user_id: str, interest_name: str) -> str | None:
+    """Digest what has already been fetched for a topic the user just added.
+
+    Without this a new account sits empty until the next scheduled run, which
+    can be six hours away. Nothing is fetched, no AI call is made and no
+    article is marked digested, so the next run behaves exactly as it would
+    have. Returns the new digest id, or None when there was nothing to show.
+    """
+    if await Digest.find({"user_id": user_id, "category": interest_name}).count():
+        return None
+
+    engine = AggregationEngine()
+    await engine.load_interests(user_id)
+    articles = (
+        await Article.find({"ai_summary": {"$ne": None}})
+        .sort(-Article.relevance_score)  # type: ignore[arg-type]
+        .limit(config.app.top_n_articles * 10)
+        .to_list()
+    )
+    article_dicts = [await _to_article_dict(a) for a in articles]
+    visible = [a for a in article_dicts if a["source_user_id"] in (None, user_id)]
+    matched = engine.match_articles_to_interests(visible).get(interest_name)
+    if not matched:
+        return None
+
+    built = engine.build_digest_data({interest_name: matched}, top_n=engine.stories_per_topic())
+    if not built:
+        return None
+    digest_data = built[0]
+    stories = len(digest_data["articles"])
+    digest = await DigestRepository().create_digest(
+        title=digest_data["title"],
+        summary=(
+            f"{stories} {'story' if stories == 1 else 'stories'} on {interest_name} "
+            "from what your sources have already published."
+        ),
+        category=digest_data["category"],
+        article_ids=digest_data["article_ids"],
+        user_id=user_id,
+    )
+    logger.info("Starter digest on %r for user %s", interest_name, user_id)
+    return str(digest.id)
 
 
 def build_briefing(digests: list[dict], top_n: int) -> dict:

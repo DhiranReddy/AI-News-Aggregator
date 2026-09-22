@@ -10,6 +10,7 @@ import Pipeline from "./pages/Pipeline";
 import Notifiers from "./pages/Notifiers";
 import Library from "./pages/Library";
 import AuthPage from "./pages/AuthPage";
+import AccountAction from "./pages/AccountAction";
 
 const navLinks = [
   { to: "/", label: "Home", icon: "◈", end: true },
@@ -19,6 +20,36 @@ const navLinks = [
   { to: "/pipeline", label: "Digest engine", icon: "✦" },
   { to: "/notifiers", label: "Dispatch", icon: "↗" },
 ];
+
+/** Prompt shown until the account's address is confirmed; email digests wait on it. */
+function VerifyBanner({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+
+  async function resend() {
+    setState("sending");
+    try {
+      await api.resendVerification();
+      setState("sent");
+    } catch {
+      setState("failed");
+    }
+  }
+
+  return (
+    <div className="verify-banner">
+      <span>
+        <b>Confirm your email.</b> We sent a link to {email}. Until you open it, briefings can't be emailed to you.
+      </span>
+      {state === "sent" ? (
+        <em>Link sent — check your inbox.</em>
+      ) : (
+        <button onClick={resend} disabled={state === "sending"}>
+          {state === "sending" ? "Sending…" : state === "failed" ? "Try again" : "Resend link"}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function App() {
   const { user, logout, loading } = useAuth();
@@ -57,6 +88,8 @@ export default function App() {
       </div>
     );
   }
+  // Reached from an email link, so it has to work signed in or out.
+  if (pathname === "/verify-email" || pathname === "/reset-password") return <AccountAction />;
   if (!user) return <AuthPage />;
 
   return (
@@ -92,6 +125,7 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
+        {!user.email_verified && <VerifyBanner email={user.email} />}
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/library" element={<Library />} />
