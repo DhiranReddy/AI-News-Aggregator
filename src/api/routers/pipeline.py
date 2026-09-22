@@ -1,6 +1,7 @@
 """Pipeline control endpoints (status, run, preview) with observability."""
 
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
@@ -18,6 +19,9 @@ from src.pipeline import NewsPipeline
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pipeline", tags=["Pipeline"])
+
+# Minimum gap between manual scans, whoever asks for them.
+SCAN_COOLDOWN = timedelta(minutes=15)
 
 
 @router.get("/status", response_model=PipelineStatus)
@@ -70,6 +74,21 @@ async def trigger_pipeline(background_tasks: BackgroundTasks, _=Depends(get_curr
     """Queue a news scan and return immediately with its running status."""
     if is_pipeline_running():
         raise HTTPException(status_code=409, detail="Pipeline is already running")
+
+    # A scan fetches every source, spends LLM quota and mails everyone, so any
+    # one account pressing "Scan now" repeatedly would be expensive for all.
+    recent = await PipelineRun.find().sort(-PipelineRun.started_at).limit(1).to_list()  # type: ignore[operator]
+    if recent:
+        started_at = recent[0].started_at
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=timezone.utc)
+        waited = datetime.now(timezone.utc) - started_at
+        if waited < SCAN_COOLDOWN:
+            minutes = int((SCAN_COOLDOWN - waited).total_seconds() // 60) + 1
+            raise HTTPException(
+                status_code=429,
+                detail=f"A scan ran recently. Try again in about {minutes} min.",
+            )
 
     set_pipeline_running()
     run = PipelineRun()

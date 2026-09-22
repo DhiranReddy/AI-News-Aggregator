@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { formatRelativeTime, plural } from "../format";
 import type { Source } from "../types";
 
 export default function Sources() {
+  const { user } = useAuth();
   const [sources, setSources] = useState<Source[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -288,14 +290,21 @@ export default function Sources() {
                 )}
               </div>
 
-              <div className="source-actions">
-                <button className="btn" onClick={() => toggle(s)}>
-                  {s.enabled ? "Disable" : "Enable"}
-                </button>
-                <button className="btn" onClick={() => remove(s.id)}>
-                  Remove
-                </button>
-              </div>
+              {/* Shared feeds belong to everyone, so only your own get actions. */}
+              {s.user_id === user?.id ? (
+                <div className="source-actions">
+                  <button className="btn" onClick={() => toggle(s)}>
+                    {s.enabled ? "Disable" : "Enable"}
+                  </button>
+                  <button className="btn" onClick={() => remove(s.id)}>
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="source-meta" style={{ marginTop: 4 }}>
+                  <span>Shared feed · available to everyone</span>
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -8,11 +8,21 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from src.api.routers.auth import get_current_user
 from src.api.schemas import SourceCreate, SourceResponse, SourceUpdate
+from src.db.models import User
 from src.db.repository import SourceRepository
 from src.sources_loader import get_enabled_sources
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/sources", tags=["Sources"])
+
+
+def _assert_owned(source, user) -> None:
+    """Shared sources come from sources.yaml and are everyone's, so one
+    account can't disable or delete the feeds the rest of us rely on."""
+    if source.user_id != str(user.id):
+        raise HTTPException(
+            status_code=403, detail="Shared sources can't be changed; add your own instead."
+        )
 
 
 def _source_response(source) -> SourceResponse:
@@ -30,34 +40,35 @@ def _source_response(source) -> SourceResponse:
         last_success_at=str(source.last_success_at) if source.last_success_at else None,
         last_error=source.last_error,
         last_item_count=source.last_item_count or 0,
+        user_id=source.user_id,
         created_at=str(source.created_at) if source.created_at else None,
         health_status=source.health_status,
     )
 
 
 @router.get("", response_model=list[SourceResponse])
-async def list_sources(enabled: Optional[bool] = None, _=Depends(get_current_user)):
-    """List all sources, optionally filtered by enabled status."""
+async def list_sources(enabled: Optional[bool] = None, user: User = Depends(get_current_user)):
+    """The shared feeds plus the ones this account added — never someone else's."""
     repo = SourceRepository()
-    all_sources = await repo.list_sources()
+    all_sources = [s for s in await repo.list_sources() if s.user_id in (None, str(user.id))]
     if enabled is not None:
         all_sources = [s for s in all_sources if s.enabled == enabled]
     return [_source_response(s) for s in all_sources]
 
 
 @router.get("/{source_id}", response_model=SourceResponse)
-async def get_source(source_id: str, _=Depends(get_current_user)):
-    """Get a source by ID."""
+async def get_source(source_id: str, user: User = Depends(get_current_user)):
+    """Get a source by ID (shared, or one of your own)."""
     repo = SourceRepository()
     source = await repo.get_source_by_id(source_id)
-    if not source:
+    if not source or source.user_id not in (None, str(user.id)):
         raise HTTPException(status_code=404, detail="Source not found")
     return _source_response(source)
 
 
 @router.post("", response_model=SourceResponse, status_code=201)
-async def create_source(source: SourceCreate, _=Depends(get_current_user)):
-    """Create a new source."""
+async def create_source(source: SourceCreate, user: User = Depends(get_current_user)):
+    """Add a source for this account; its articles only reach your digests."""
     repo = SourceRepository()
     existing = await repo.get_source_by_url(source.url)
     if existing:
@@ -71,17 +82,21 @@ async def create_source(source: SourceCreate, _=Depends(get_current_user)):
         freshness_hours=source.freshness_hours,
         trust_weight=source.trust_weight,
         require_published_date=source.require_published_date,
+        user_id=str(user.id),
     )
     return _source_response(created)
 
 
 @router.put("/{source_id}", response_model=SourceResponse)
-async def update_source(source_id: str, source: SourceUpdate, _=Depends(get_current_user)):
-    """Update an existing source (partial updates supported)."""
+async def update_source(
+    source_id: str, source: SourceUpdate, user: User = Depends(get_current_user)
+):
+    """Update one of your own sources (the shared feeds are read-only)."""
     repo = SourceRepository()
     existing = await repo.get_source_by_id(source_id)
-    if not existing:
+    if not existing or existing.user_id not in (None, str(user.id)):
         raise HTTPException(status_code=404, detail="Source not found")
+    _assert_owned(existing, user)
 
     data = source.model_dump(exclude_unset=True)
     if "url" in data:
@@ -96,13 +111,14 @@ async def update_source(source_id: str, source: SourceUpdate, _=Depends(get_curr
 
 
 @router.delete("/{source_id}", status_code=204)
-async def delete_source(source_id: str, _=Depends(get_current_user)):
-    """Delete a source and its articles (including junction records)."""
+async def delete_source(source_id: str, user: User = Depends(get_current_user)):
+    """Delete one of your own sources and its articles."""
     from src.db.models import Article, DigestArticle, Source
 
     source = await Source.get(source_id)
-    if not source:
+    if not source or source.user_id not in (None, str(user.id)):
         raise HTTPException(status_code=404, detail="Source not found")
+    _assert_owned(source, user)
 
     try:
         oid = ObjectId(source_id)

@@ -84,6 +84,9 @@ class Source(Document):
     source_type: str = Field(alias="type", max_length=50)  # rss, youtube, web
     url: str
     categories: list[str] = Field(default_factory=list)
+    # None = shared (from sources.yaml): everyone reads it, nobody edits it.
+    # Otherwise the account that added it, and only their digests use it.
+    user_id: Optional[str] = Field(None, max_length=128)
     enabled: bool = True
     freshness_hours: Optional[float] = None
     trust_weight: float = 1.0
@@ -105,7 +108,10 @@ class Source(Document):
     class Settings:
         name = "sources"
         use_state_management = True
-        indexes = [IndexModel([("url", ASCENDING)], unique=True, name="source_url_unique")]
+        indexes = [
+            IndexModel([("url", ASCENDING)], unique=True, name="source_url_unique"),
+            "user_id",
+        ]
 
     @before_event(Insert)
     def set_created_at(self):
