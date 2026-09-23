@@ -96,7 +96,7 @@ FROM_NAME=Vector Daily
 REPLY_TO=
 
 # Public URL of the frontend: verification and reset links point here
-APP_BASE_URL=http://localhost:5173
+APP_BASE_URL=http://localhost:5174
 
 # Optional: Telegram
 TELEGRAM_BOT_TOKEN=your-bot-token
