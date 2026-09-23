@@ -1,4 +1,4 @@
-"""Sign-up is public, so accounts need confirmation, recovery and limits."""
+"""Sign-up is public, so accounts need recovery, limits and a way out."""
 
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -17,28 +17,6 @@ async def _register(api_client: httpx.AsyncClient, password: str = "first-passwo
     )
     response.raise_for_status()
     return email
-
-
-@pytest.mark.asyncio
-async def test_new_accounts_start_unconfirmed_and_can_confirm(api_client: httpx.AsyncClient):
-    email = await _register(api_client)
-    user = await User.find_one({"email": email})
-    assert user.email_verified is False
-    assert user.verify_token_hash  # a link was generated
-
-    # Only the token from the email works.
-    bad = await api_client.post("/api/v1/auth/verify-email", json={"token": "not-the-token"})
-    assert bad.status_code == 400
-
-    token = secrets.token_hex(16)
-    user.verify_token_hash = _hash_token(token)
-    await user.save()
-    ok = await api_client.post("/api/v1/auth/verify-email", json={"token": token})
-    assert ok.status_code == 200
-
-    user = await User.find_one({"email": email})
-    assert user.email_verified is True
-    assert user.verify_token_hash is None  # single use
 
 
 @pytest.mark.asyncio

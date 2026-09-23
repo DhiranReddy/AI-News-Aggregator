@@ -18,6 +18,8 @@ from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
 
+SMTP_TIMEOUT_SECONDS = 15
+
 
 def is_configured() -> bool:
     return all(
@@ -48,6 +50,9 @@ async def _send(message: MIMEMultipart) -> None:
         username=config.email.smtp_user,
         password=config.email.smtp_password,
         start_tls=True,
+        # Some hosts (Render's free tier, for one) drop outbound SMTP silently,
+        # so without this the connection hangs for a minute per attempt.
+        timeout=SMTP_TIMEOUT_SECONDS,
     )
 
 

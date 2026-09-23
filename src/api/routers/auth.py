@@ -8,7 +8,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
 from src.api.rate_limit import rate_limit
@@ -75,10 +75,6 @@ class PasswordRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
-class TokenRequest(BaseModel):
-    token: str = Field(min_length=1, max_length=256)
-
-
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1, max_length=256)
     password: str = Field(min_length=12, max_length=256)
@@ -113,17 +109,6 @@ class AuthDependency:
 
 
 get_current_user = AuthDependency()
-
-
-async def _send_verification_email(email: str, verify_token: str) -> None:
-    """Best-effort: a mail outage must not break sign-up."""
-    await mailer.send_action_email(
-        to_email=email,
-        subject="Confirm your email",
-        heading="One tap and your briefing is live",
-        body="Confirm this address so Vector Daily can send your digests to it.",
-        link=f"{config.app.app_base_url}/verify-email?token={verify_token}",
-    )
 
 
 def _generate_token() -> str:
@@ -187,23 +172,19 @@ async def register(req: RegisterRequest) -> UserResponse:
         )
 
     token = _generate_token()
-    verify_token = _generate_token()
     user = User(
         email=req.email.lower().strip(),
         password_hash=_hash_password(req.password),
         name=req.name.strip() if req.name else "",
         api_token=_hash_token(token),
-        verify_token_hash=_hash_token(verify_token),
     )
     await user.insert()
     logger.info("User registered: %s", user.email)
-    await _send_verification_email(user.email, verify_token)
     return UserResponse(
         id=str(user.id),
         email=user.email,
         name=user.name,
         api_token=token,
-        email_verified=user.email_verified,
         created_at=str(user.created_at) if user.created_at else None,
     )
 
@@ -250,7 +231,6 @@ async def login(req: LoginRequest) -> LoginResponse:
             email=user.email,
             name=user.name,
             api_token=token,
-            email_verified=user.email_verified,
             created_at=str(user.created_at) if user.created_at else None,
         ),
     )
@@ -271,7 +251,6 @@ async def get_me(user: User = Depends(get_current_user)) -> UserResponse:
         id=str(user.id),
         email=user.email,
         name=user.name,
-        email_verified=user.email_verified,
         created_at=str(user.created_at) if user.created_at else None,
     )
 
@@ -304,41 +283,11 @@ async def delete_account(req: PasswordRequest, user: User = Depends(get_current_
     logger.info("Account deleted: %s", user.email)
 
 
-@router.post("/verify-email")
-async def verify_email(req: TokenRequest) -> dict:
-    """Confirm an address from the emailed link."""
-    user = await User.find_one({"verify_token_hash": _hash_token(req.token.strip())})
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="That link is no longer valid."
-        )
-    user.email_verified = True
-    user.verify_token_hash = None
-    await user.save()
-    logger.info("Email verified: %s", user.email)
-    return {"status": "verified", "email": user.email}
-
-
-@router.post(
-    "/resend-verification",
-    dependencies=[Depends(rate_limit("resend_verification", limit=5, window_seconds=3600))],
-)
-async def resend_verification(user: User = Depends(get_current_user)) -> dict:
-    """Send the confirmation link again."""
-    if user.email_verified:
-        return {"status": "already_verified"}
-    verify_token = _generate_token()
-    user.verify_token_hash = _hash_token(verify_token)
-    await user.save()
-    await _send_verification_email(user.email, verify_token)
-    return {"status": "sent"}
-
-
 @router.post(
     "/forgot-password",
     dependencies=[Depends(rate_limit("forgot_password", limit=5, window_seconds=3600))],
 )
-async def forgot_password(req: EmailRequest) -> dict:
+async def forgot_password(req: EmailRequest, background: BackgroundTasks) -> dict:
     """Email a reset link.
 
     Always reports success: whether an address has an account here is nobody
@@ -350,7 +299,8 @@ async def forgot_password(req: EmailRequest) -> dict:
         user.reset_token_hash = _hash_token(reset_token)
         user.reset_token_expires = utcnow() + RESET_TOKEN_LIFETIME
         await user.save()
-        await mailer.send_action_email(
+        background.add_task(
+            mailer.send_action_email,
             to_email=user.email,
             subject="Reset your password",
             heading="Set a new password",

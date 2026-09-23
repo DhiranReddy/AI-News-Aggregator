@@ -1,44 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 
-/** The two pages reached from an email link: confirm an address, or set a new password. */
+/** The page reached from a password-reset email. */
 export default function AccountAction() {
-  const { pathname, search } = useLocation();
+  const { search } = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
   const token = new URLSearchParams(search).get("token") ?? "";
-  const isReset = pathname.startsWith("/reset-password");
 
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  // React 18 runs effects twice in dev; the token is single use.
-  const verified = useRef(false);
+  const [done, setDone] = useState(false);
 
-  useEffect(() => {
-    if (isReset || verified.current) return;
-    verified.current = true;
-    if (!token) {
-      setError("That link is missing its token. Open the most recent email.");
-      return;
-    }
-    api
-      .verifyEmail(token)
-      .then(() => setDone("Your email is confirmed — briefings can reach you now."))
-      .catch((err) => setError(String(err)));
-  }, [isReset, token]);
-
-  async function submitReset(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy(true);
     try {
       await api.resetPassword(token, password);
       logout(); // the reset ended every existing session, including this one
-      setDone("Password changed. Sign in with the new one.");
+      setDone(true);
     } catch (err) {
       setError(String(err));
     } finally {
@@ -50,20 +34,12 @@ export default function AccountAction() {
     <div className="auth-overlay static">
       <div className="auth-panel">
         <div className="auth-signal">VECTOR / DAILY</div>
-        <h2>
-          {isReset
-            ? "Set a new password."
-            : done
-              ? "Email confirmed."
-              : error
-                ? "That link didn't work."
-                : "Confirming your email."}
-        </h2>
+        <h2>{done ? "Password changed." : "Set a new password."}</h2>
         {error && <div className="auth-error">{error}</div>}
-        {done && <div className="auth-notice">{done}</div>}
+        {done && <div className="auth-notice">Sign in with your new password.</div>}
 
-        {isReset && !done && (
-          <form onSubmit={submitReset}>
+        {!done && (
+          <form onSubmit={submit}>
             <label>
               New password
               <input
@@ -81,13 +57,9 @@ export default function AccountAction() {
           </form>
         )}
 
-        {!isReset && !error && !done && <p>One moment…</p>}
-
-        {(done || error) && (
-          <button className="text-action auth-aside" onClick={() => navigate("/")}>
-            ← Back to Vector Daily
-          </button>
-        )}
+        <button className="text-action auth-aside" onClick={() => navigate("/")}>
+          ← Back to Vector Daily
+        </button>
       </div>
     </div>
   );

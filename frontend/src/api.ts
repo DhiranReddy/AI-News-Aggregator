@@ -81,12 +81,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ token, password }),
     }),
-  verifyEmail: (token: string) =>
-    request<{ status: string; email: string }>("/auth/verify-email", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    }),
-  resendVerification: () => request<{ status: string }>("/auth/resend-verification", { method: "POST" }),
   deleteAccount: (password: string) =>
     request<void>("/auth/me", { method: "DELETE", body: JSON.stringify({ password }) }),
 

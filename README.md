@@ -36,7 +36,7 @@ sources.yaml ─► main.py ─► Scheduler ─► Pipeline
 - **Multi-channel delivery**: Email (HTML), Telegram, Discord (embeds), Slack (Block Kit)
 - **Scheduled execution**: Configurable polling interval via APScheduler
 - **Configurable sources**: Shared feeds from a YAML file, plus private feeds each account adds for itself
-- **Open sign-up**: Anyone can create an account; email confirmation, password reset and per-IP rate limits are built in
+- **Open sign-up**: Anyone can create an account; password reset and per-IP rate limits are built in
 - **Account deletion**: One click removes the account and everything attached to it
 
 ## Quick Start

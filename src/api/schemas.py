@@ -294,7 +294,6 @@ class UserResponse(BaseModel):
     email: str
     name: str
     api_token: Optional[str] = None  # only returned at sign-up and login
-    email_verified: bool = False
     created_at: Optional[str] = None
 
 

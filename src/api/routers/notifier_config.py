@@ -239,12 +239,6 @@ async def test_notifier(channel: str, user: User = Depends(get_current_user)):
             # address this account signed up with (see notifiers/factory.py).
             if not user.email:
                 raise HTTPException(status_code=400, detail="No recipient email address set")
-            if not user.email_verified:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Confirm your email address first — check your inbox for the link.",
-                )
-
             notifier = EmailNotifier(to_emails=[user.email])
             if not notifier.is_configured():
                 raise HTTPException(

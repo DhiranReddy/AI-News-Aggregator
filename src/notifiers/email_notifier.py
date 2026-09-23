@@ -13,7 +13,7 @@ import aiosmtplib
 
 from src.config import config
 from src.notifiers.base import BaseNotifier, digest_sections, strip_html
-from src.notifiers.mailer import apply_sender
+from src.notifiers.mailer import SMTP_TIMEOUT_SECONDS, apply_sender
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
@@ -213,6 +213,7 @@ class EmailNotifier(BaseNotifier):
             username=config.email.smtp_user,
             password=config.email.smtp_password,
             start_tls=True,
+            timeout=SMTP_TIMEOUT_SECONDS,
         )
 
     def _build_text(self, digest_data: dict) -> str:
