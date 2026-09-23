@@ -10,7 +10,6 @@ import Pipeline from "./pages/Pipeline";
 import Notifiers from "./pages/Notifiers";
 import Library from "./pages/Library";
 import AuthPage from "./pages/AuthPage";
-import AccountAction from "./pages/AccountAction";
 
 const navLinks = [
   { to: "/", label: "Home", icon: "◈", end: true },
@@ -58,8 +57,6 @@ export default function App() {
       </div>
     );
   }
-  // Reached from an email link, so it has to work signed in or out.
-  if (pathname === "/reset-password") return <AccountAction />;
   if (!user) return <AuthPage />;
 
   return (

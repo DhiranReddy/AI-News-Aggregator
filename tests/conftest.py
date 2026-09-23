@@ -67,18 +67,12 @@ async def _init_beanie():
 
 @pytest.fixture(autouse=True)
 def _never_send_real_mail(monkeypatch):
-    """A developer's .env holds working SMTP credentials, and the app mails
-    reset links — tests must not send anything to example.com.
-
-    Patched at the two places that actually open a socket, so everything
-    above them (queueing, the relay, the notifiers) stays testable.
-    """
+    """A developer's .env holds working SMTP credentials, so tests must never
+    reach a real mail server. Patched at the one place that opens a socket."""
 
     async def no_send(*args, **kwargs):
         return True
 
-    monkeypatch.setattr("src.notifiers.mailer._send_now", no_send)
-    monkeypatch.setattr("src.notifiers.mailer._ask_github_to_send", no_send)
     monkeypatch.setattr("src.notifiers.email_notifier.EmailNotifier._send", no_send)
 
 
@@ -138,9 +132,8 @@ _DB_BACKED_MODULES = (
     os.path.join("tests", "test_brief_mode"),
     os.path.join("tests", "test_api_access"),
     os.path.join("tests", "test_public_signup_isolation"),
-    os.path.join("tests", "test_auth_recovery"),
+    os.path.join("tests", "test_account_limits"),
     os.path.join("tests", "test_starter_digest"),
-    os.path.join("tests", "test_mail_relay"),
 )
 
 

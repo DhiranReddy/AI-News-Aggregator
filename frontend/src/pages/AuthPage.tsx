@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { api } from "../api";
 import { useAuth } from "../auth";
 
-type Mode = "login" | "register" | "forgot";
+type Mode = "login" | "register";
 
 const tickerItems = ["OPENAI", "CHIP LABS", "RESEARCH", "PRODUCTS", "AGENTS", "POLICY"];
 
@@ -14,13 +13,11 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const switchMode = (next: Mode) => {
     setMode(next);
     setError(null);
-    setNotice(null);
   };
 
   const openAuth = (next: Mode) => {
@@ -31,15 +28,10 @@ export default function AuthPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     setBusy(true);
     try {
       if (mode === "login") await login(email, password);
-      else if (mode === "register") await register(email, password, name);
-      else {
-        await api.forgotPassword(email);
-        setNotice(`If ${email} has an account, a reset link is on its way. It expires in an hour.`);
-      }
+      else await register(email, password, name);
     } catch (err) {
       setError(String(err));
     } finally {
@@ -256,15 +248,11 @@ export default function AuthPage() {
               ×
             </button>
             <div className="auth-signal">VECTOR / DAILY</div>
-            <h2>
-              {mode === "login" ? "Welcome back." : mode === "register" ? "Find your daily vector." : "Reset your password."}
-            </h2>
+            <h2>{mode === "login" ? "Welcome back." : "Find your daily vector."}</h2>
             <p>
               {mode === "login"
                 ? "Your next useful idea is waiting."
-                : mode === "register"
-                  ? "Start with a feed built around your curiosity."
-                  : "Tell us your address and we'll send a link to set a new one."}
+                : "Start with a feed built around your curiosity."}
             </p>
             <div className="mode-switch">
               <button className={mode === "login" ? "active" : ""} onClick={() => switchMode("login")}>
@@ -275,7 +263,6 @@ export default function AuthPage() {
               </button>
             </div>
             {error && <div className="auth-error">{error}</div>}
-            {notice && <div className="auth-notice">{notice}</div>}
             <form onSubmit={handleSubmit}>
               {mode === "register" && (
                 <label>
@@ -293,39 +280,22 @@ export default function AuthPage() {
                   placeholder="you@example.com"
                 />
               </label>
-              {mode !== "forgot" && (
-                <label>
-                  Password
-                  <input
-                    type="password"
-                    required
-                    minLength={12}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 12 characters"
-                  />
-                </label>
-              )}
+              <label>
+                Password
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 12 characters"
+                />
+              </label>
               <button className="lime-button auth-submit" disabled={busy}>
-                {busy
-                  ? "Connecting…"
-                  : mode === "login"
-                    ? "Enter your briefing"
-                    : mode === "register"
-                      ? "Create my briefing"
-                      : "Send reset link"}{" "}
+                {busy ? "Connecting…" : mode === "login" ? "Enter your briefing" : "Create my briefing"}{" "}
                 <span>↗</span>
               </button>
             </form>
-            {mode === "login" ? (
-              <button className="text-action auth-aside" onClick={() => switchMode("forgot")}>
-                Forgot your password?
-              </button>
-            ) : mode === "forgot" ? (
-              <button className="text-action auth-aside" onClick={() => switchMode("login")}>
-                ← Back to sign in
-              </button>
-            ) : null}
           </div>
         </div>
       )}

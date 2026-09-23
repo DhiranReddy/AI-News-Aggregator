@@ -10,7 +10,6 @@ from src.db.models import (
     DigestArticle,
     Interest,
     NotificationAttempt,
-    OutboundEmail,
     PipelineRun,
     SavedArticle,
     Source,
@@ -33,7 +32,6 @@ DOCUMENT_MODELS = [
     User,
     UserNotifierConfig,
     UserPreference,
-    OutboundEmail,
 ]
 
 client: AsyncIOMotorClient | None = None

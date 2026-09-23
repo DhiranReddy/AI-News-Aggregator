@@ -74,13 +74,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   // Auth
   getMe: () => request<UserProfile>("/auth/me"),
-  forgotPassword: (email: string) =>
-    request<{ status: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
-  resetPassword: (token: string, password: string) =>
-    request<{ status: string }>("/auth/reset-password", {
-      method: "POST",
-      body: JSON.stringify({ token, password }),
-    }),
   deleteAccount: (password: string) =>
     request<void>("/auth/me", { method: "DELETE", body: JSON.stringify({ password }) }),
 

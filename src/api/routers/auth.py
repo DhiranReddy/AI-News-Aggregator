@@ -8,12 +8,11 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
 from src.api.rate_limit import rate_limit
 from src.api.schemas import UserResponse
-from src.config import config
 from src.db.models import (
     Digest,
     DigestArticle,
@@ -25,7 +24,6 @@ from src.db.models import (
     UserNotifierConfig,
     UserPreference,
 )
-from src.notifiers import mailer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -36,8 +34,6 @@ LOGIN_LOCKOUT_DURATION = timedelta(minutes=15)
 # Bearer tokens stop working after this long; the user has to log in again.
 TOKEN_LIFETIME = timedelta(days=30)
 PASSWORD_HASH_ITERATIONS = 600_000
-# A reset link is a password: short-lived, single use.
-RESET_TOKEN_LIFETIME = timedelta(hours=1)
 LEGACY_PASSWORD_HASH_ITERATIONS = 100_000
 
 
@@ -67,17 +63,8 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
-class EmailRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=320)
-
-
 class PasswordRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
-
-
-class ResetPasswordRequest(BaseModel):
-    token: str = Field(min_length=1, max_length=256)
-    password: str = Field(min_length=12, max_length=256)
 
 
 class LoginResponse(BaseModel):
@@ -281,62 +268,3 @@ async def delete_account(req: PasswordRequest, user: User = Depends(get_current_
         await model.find({"user_id": user_id}).delete()
     await user.delete()
     logger.info("Account deleted: %s", user.email)
-
-
-@router.post(
-    "/forgot-password",
-    dependencies=[Depends(rate_limit("forgot_password", limit=5, window_seconds=3600))],
-)
-async def forgot_password(req: EmailRequest, background: BackgroundTasks) -> dict:
-    """Email a reset link.
-
-    Always reports success: whether an address has an account here is nobody
-    else's business.
-    """
-    user = await User.find_one({"email": req.email.lower().strip()})
-    if user:
-        reset_token = _generate_token()
-        user.reset_token_hash = _hash_token(reset_token)
-        user.reset_token_expires = utcnow() + RESET_TOKEN_LIFETIME
-        await user.save()
-        background.add_task(
-            mailer.send_action_email,
-            to_email=user.email,
-            subject="Reset your password",
-            heading="Set a new password",
-            body=(
-                "Use the link below within the next hour. If you didn't ask for this, "
-                "you can ignore this message — your password stays as it is."
-            ),
-            link=f"{config.app.app_base_url}/reset-password?token={reset_token}",
-        )
-    return {"status": "sent"}
-
-
-@router.post(
-    "/reset-password",
-    dependencies=[Depends(rate_limit("reset_password", limit=10, window_seconds=3600))],
-)
-async def reset_password(req: ResetPasswordRequest) -> dict:
-    """Set a new password from a reset link, and sign out every session."""
-    user = await User.find_one({"reset_token_hash": _hash_token(req.token)})
-    expires = user.reset_token_expires if user else None
-    if expires and expires.tzinfo is None:
-        expires = expires.replace(tzinfo=timezone.utc)
-    if not user or not expires or utcnow() > expires:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="That reset link has expired. Request a new one.",
-        )
-
-    user.password_hash = _hash_password(req.password)
-    user.reset_token_hash = None
-    user.reset_token_expires = None
-    user.failed_login_attempts = 0
-    user.locked_until = None
-    # Existing sessions were opened with the old password.
-    user.api_token = _hash_token(_generate_token())
-    await user.save()
-    # Wording avoids Semgrep's credential-in-log rule; only the address is logged.
-    logger.info("Sign-in details changed for %s", user.email)
-    return {"status": "reset"}

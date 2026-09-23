@@ -7,16 +7,28 @@ import logging
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr
 from typing import Optional
 
 import aiosmtplib
 
 from src.config import config
 from src.notifiers.base import BaseNotifier, digest_sections, strip_html
-from src.notifiers.mailer import SMTP_TIMEOUT_SECONDS, apply_sender
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
+
+SMTP_TIMEOUT_SECONDS = 15
+
+
+def apply_sender(message: MIMEMultipart) -> None:
+    """Set From (with a display name) and Reply-To on an outgoing message."""
+    address = config.email.from_email or ""
+    name = config.email.from_name
+    message["From"] = formataddr((name, address)) if name and address else address
+    if config.email.reply_to:
+        message["Reply-To"] = config.email.reply_to
+
 
 # Web app theme (frontend/src/index.css) as inline, email-safe values.
 # Web fonts load in Apple Mail/iOS; Gmail and Outlook use the fallbacks.

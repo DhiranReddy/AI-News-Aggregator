@@ -1,12 +1,10 @@
-"""Sign-up is public, so accounts need recovery, limits and a way out."""
+"""Sign-up is public, so accounts need rate limits and a way out."""
 
 import secrets
-from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
 
-from src.api.routers.auth import _hash_token
 from src.db.models import User
 
 
@@ -17,66 +15,6 @@ async def _register(api_client: httpx.AsyncClient, password: str = "first-passwo
     )
     response.raise_for_status()
     return email
-
-
-@pytest.mark.asyncio
-async def test_password_can_be_reset_and_old_sessions_end(api_client: httpx.AsyncClient):
-    email = await _register(api_client)
-    login = await api_client.post(
-        "/api/v1/auth/login", json={"email": email, "password": "first-password-123"}
-    )
-    old_token = login.json()["token"]
-
-    # The endpoint never reveals whether an address has an account.
-    assert (
-        await api_client.post("/api/v1/auth/forgot-password", json={"email": email})
-    ).status_code == 200
-    assert (
-        await api_client.post("/api/v1/auth/forgot-password", json={"email": "nobody@example.com"})
-    ).status_code == 200
-
-    user = await User.find_one({"email": email})
-    reset_token = secrets.token_hex(16)
-    user.reset_token_hash = _hash_token(reset_token)
-    user.reset_token_expires = datetime.now(timezone.utc) + timedelta(hours=1)
-    await user.save()
-
-    reset = await api_client.post(
-        "/api/v1/auth/reset-password",
-        json={"token": reset_token, "password": "second-password-123"},
-    )
-    assert reset.status_code == 200
-
-    # New password works, old one doesn't, and the old session is dead.
-    assert (
-        await api_client.post(
-            "/api/v1/auth/login", json={"email": email, "password": "second-password-123"}
-        )
-    ).status_code == 200
-    assert (
-        await api_client.post(
-            "/api/v1/auth/login", json={"email": email, "password": "first-password-123"}
-        )
-    ).status_code == 401
-    assert (
-        await api_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {old_token}"})
-    ).status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_expired_reset_links_are_refused(api_client: httpx.AsyncClient):
-    email = await _register(api_client)
-    user = await User.find_one({"email": email})
-    stale = secrets.token_hex(16)
-    user.reset_token_hash = _hash_token(stale)
-    user.reset_token_expires = datetime.now(timezone.utc) - timedelta(minutes=1)
-    await user.save()
-
-    response = await api_client.post(
-        "/api/v1/auth/reset-password", json={"token": stale, "password": "another-password-123"}
-    )
-    assert response.status_code == 400
-    assert "expired" in response.json()["detail"].lower()
 
 
 @pytest.mark.asyncio

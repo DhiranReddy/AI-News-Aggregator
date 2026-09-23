@@ -136,11 +136,6 @@ async def main() -> None:
         help="Fetch articles only without summarization or notifications.",
     )
     parser.add_argument(
-        "--send-mail",
-        action="store_true",
-        help="Send any email the API queued because its host blocks SMTP, then exit.",
-    )
-    parser.add_argument(
         "--version",
         action="store_true",
         help="Show version and exit.",
@@ -197,16 +192,6 @@ async def main() -> None:
             await close_db()
         return
 
-    if args.send_mail:
-        from src.notifiers.mailer import flush_outbox
-
-        await mongo_init_db()
-        try:
-            await flush_outbox()
-        finally:
-            await close_db()
-        return
-
     if args.once:
         # Unlike the scheduler loop, a one-shot run (GitHub Actions) must exit
         # non-zero on failure so the workflow goes red and GitHub emails you.
@@ -215,15 +200,6 @@ async def main() -> None:
         logger.info("Running pipeline once...")
         await mongo_init_db()
         try:
-            # This runner can reach an SMTP port, so clear anything the API
-            # queued and couldn't hand off at the time. Never at the expense
-            # of the digests themselves.
-            from src.notifiers.mailer import flush_outbox
-
-            try:
-                await flush_outbox()
-            except Exception as e:  # noqa: BLE001
-                logger.warning("Could not flush queued mail: %s", e)
             result = await NewsPipeline().run_once()
         finally:
             await close_db()
