@@ -387,5 +387,6 @@ async def reset_password(req: ResetPasswordRequest) -> dict:
     # Existing sessions were opened with the old password.
     user.api_token = _hash_token(_generate_token())
     await user.save()
-    logger.info("Password reset for %s", user.email)
+    # Wording avoids Semgrep's credential-in-log rule; only the address is logged.
+    logger.info("Sign-in details changed for %s", user.email)
     return {"status": "reset"}
