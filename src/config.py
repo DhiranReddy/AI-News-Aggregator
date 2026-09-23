@@ -154,6 +154,14 @@ class EmailConfig:
     # A sender name and a real reply address keep mail out of spam folders.
     from_name: str = field(default_factory=lambda: os.getenv("FROM_NAME", "Vector Daily"))
     reply_to: Optional[str] = field(default_factory=lambda: os.getenv("REPLY_TO"))
+    # Hosts that block outbound SMTP (Render's free tier) can hand delivery to
+    # the GitHub Actions workflow that already sends the daily digests.
+    github_repository: Optional[str] = field(
+        default_factory=lambda: os.getenv("MAIL_RELAY_REPOSITORY")
+    )
+    github_dispatch_token: Optional[str] = field(
+        default_factory=lambda: os.getenv("MAIL_RELAY_TOKEN")
+    )
     to_emails: list[str] = field(default_factory=lambda: _get_csv("TO_EMAILS"))
 
 

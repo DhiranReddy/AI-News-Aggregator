@@ -10,6 +10,7 @@ from src.db.models import (
     DigestArticle,
     Interest,
     NotificationAttempt,
+    OutboundEmail,
     PipelineRun,
     SavedArticle,
     Source,
@@ -17,6 +18,23 @@ from src.db.models import (
     UserNotifierConfig,
     UserPreference,
 )
+
+# Every Document the app persists. Tests initialize Beanie from this same
+# list, so a new model can't be registered in one place and missed in the other.
+DOCUMENT_MODELS = [
+    Source,
+    Article,
+    SavedArticle,
+    Interest,
+    Digest,
+    DigestArticle,
+    NotificationAttempt,
+    PipelineRun,
+    User,
+    UserNotifierConfig,
+    UserPreference,
+    OutboundEmail,
+]
 
 client: AsyncIOMotorClient | None = None
 
@@ -29,19 +47,7 @@ async def init_db() -> None:
 
     await init_beanie(
         database=database,  # type: ignore[arg-type]
-        document_models=[
-            Source,
-            Article,
-            SavedArticle,
-            Interest,
-            Digest,
-            DigestArticle,
-            NotificationAttempt,
-            PipelineRun,
-            User,
-            UserNotifierConfig,
-            UserPreference,
-        ],
+        document_models=DOCUMENT_MODELS,
     )
 
 

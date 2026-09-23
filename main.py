@@ -136,6 +136,11 @@ async def main() -> None:
         help="Fetch articles only without summarization or notifications.",
     )
     parser.add_argument(
+        "--send-mail",
+        action="store_true",
+        help="Send any email the API queued because its host blocks SMTP, then exit.",
+    )
+    parser.add_argument(
         "--version",
         action="store_true",
         help="Show version and exit.",
@@ -188,6 +193,16 @@ async def main() -> None:
             pipeline = NewsPipeline()
             digests = await pipeline.preview()
             _print_digest_preview(digests)
+        finally:
+            await close_db()
+        return
+
+    if args.send_mail:
+        from src.notifiers.mailer import flush_outbox
+
+        await mongo_init_db()
+        try:
+            await flush_outbox()
         finally:
             await close_db()
         return

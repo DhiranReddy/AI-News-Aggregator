@@ -362,3 +362,27 @@ class PipelineRun(Document):
     class Settings:
         name = "pipeline_runs"
         indexes = ["status", "started_at"]
+
+
+class OutboundEmail(Document):
+    """A message the API queued because its own host can't reach an SMTP port.
+
+    Render's free web services block outbound ports 25/465/587, so the API
+    writes the message here and asks GitHub Actions — which already sends the
+    daily digests over SMTP — to deliver it. Rows are deleted once sent, so a
+    live reset link never lingers in the database.
+    """
+
+    to_email: str = Field(max_length=320)
+    subject: str = Field(max_length=200)
+    heading: str = Field(max_length=200)
+    body: str = Field(max_length=2000)
+    link: str = Field(max_length=2000)
+    created_at: datetime = Field(default_factory=utcnow)
+
+    class Settings:
+        name = "outbound_emails"
+        indexes = ["created_at"]
+
+    def __repr__(self) -> str:
+        return f"<OutboundEmail to={self.to_email} subject={self.subject!r}>"

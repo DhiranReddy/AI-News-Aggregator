@@ -1,0 +1,57 @@
+name: Mail Relay
+
+# The API runs on a Render free web service, which blocks outbound SMTP
+# (ports 25, 465 and 587). So it queues password-reset mail in MongoDB and
+# pokes this workflow, which sends it with the same SMTP secrets that deliver
+# the daily digests. The schedule is a safety net for a dispatch that failed.
+
+on:
+  repository_dispatch:
+    types: [send-mail]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Two runs sending the same queued message would mail it twice.
+concurrency:
+  group: mail-relay
+  cancel-in-progress: false
+
+jobs:
+  send-queued-mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # Actions pinned to commit SHAs (tags are mutable); bump SHA + comment together.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+
+      - name: Send queued mail
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MONGO_DB_NAME: ${{ secrets.MONGO_DB_NAME || 'vector_daily' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
+          FROM_NAME: ${{ secrets.FROM_NAME }}
+          REPLY_TO: ${{ secrets.REPLY_TO }}
+          LOG_LEVEL: INFO
+        run: python main.py --send-mail

@@ -14,20 +14,6 @@ import httpx
 import pytest
 import pytest_asyncio
 
-from src.db.models import (
-    Article,
-    Digest,
-    DigestArticle,
-    Interest,
-    NotificationAttempt,
-    PipelineRun,
-    SavedArticle,
-    Source,
-    User,
-    UserNotifierConfig,
-    UserPreference,
-)
-
 
 def _mongo_available() -> bool:
     """Return True if a MongoDB instance is reachable at the configured URL."""
@@ -67,41 +53,32 @@ async def _init_beanie():
     from motor.motor_asyncio import AsyncIOMotorClient
 
     from src.config import config
+    from src.db.session import DOCUMENT_MODELS
 
     client = AsyncIOMotorClient(config.db.url)
     # A distinct database name on the same cluster, never the one the running
     # app actually uses — keeps test runs from writing real users/digests/etc.
     # into production data.
     database = client[f"{config.db.db_name}-test"]
-    await init_beanie(
-        database=database,
-        document_models=[
-            Source,
-            Article,
-            SavedArticle,
-            Interest,
-            Digest,
-            DigestArticle,
-            NotificationAttempt,
-            PipelineRun,
-            User,
-            UserNotifierConfig,
-            UserPreference,
-        ],
-    )
+    await init_beanie(database=database, document_models=DOCUMENT_MODELS)
     yield
     client.close()
 
 
 @pytest.fixture(autouse=True)
 def _never_send_real_mail(monkeypatch):
-    """A developer's .env holds working SMTP credentials, and sign-up now mails
-    a confirmation link — tests must not send anything to example.com."""
+    """A developer's .env holds working SMTP credentials, and the app mails
+    reset links — tests must not send anything to example.com.
+
+    Patched at the two places that actually open a socket, so everything
+    above them (queueing, the relay, the notifiers) stays testable.
+    """
 
     async def no_send(*args, **kwargs):
         return True
 
-    monkeypatch.setattr("src.notifiers.mailer.send_action_email", no_send)
+    monkeypatch.setattr("src.notifiers.mailer._send_now", no_send)
+    monkeypatch.setattr("src.notifiers.mailer._ask_github_to_send", no_send)
     monkeypatch.setattr("src.notifiers.email_notifier.EmailNotifier._send", no_send)
 
 
@@ -163,6 +140,7 @@ _DB_BACKED_MODULES = (
     os.path.join("tests", "test_public_signup_isolation"),
     os.path.join("tests", "test_auth_recovery"),
     os.path.join("tests", "test_starter_digest"),
+    os.path.join("tests", "test_mail_relay"),
 )
 
 

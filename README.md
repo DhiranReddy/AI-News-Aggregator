@@ -126,8 +126,29 @@ FROM_NAME=Vector Daily
 REPLY_TO=hello@yourdomain.com
 ```
 
-Add the provider's SPF and DKIM records to that domain, or verification and
+Add the provider's SPF and DKIM records to that domain, or password-reset and
 briefing mail lands in spam.
+
+#### When the API's host blocks SMTP
+
+Render's free web services block outbound ports 25, 465 and 587, so the API
+cannot send mail at all — the connection hangs and nothing arrives. Digests are
+unaffected, because the Digest Pipeline workflow sends those from a GitHub
+runner.
+
+Set these two on the API host and password-reset mail takes the same route:
+
+```env
+MAIL_RELAY_REPOSITORY=your-github-user/your-repo
+MAIL_RELAY_TOKEN=github_pat_...   # fine-grained, Contents: read and write
+```
+
+The API then writes the message to an `outbound_emails` collection and calls
+GitHub's `repository_dispatch` API over HTTPS, which isn't blocked. The
+[Mail Relay workflow](.github/workflows/mail-relay.yml) wakes within seconds,
+sends it with the repo's existing `SMTP_*` secrets, and deletes the row — so a
+live reset link never sits in the database. The workflow also runs every 30
+minutes as a safety net for a dispatch that didn't land.
 
 Edit `sources.yaml` to customize:
 
