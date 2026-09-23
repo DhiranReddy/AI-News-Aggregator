@@ -215,6 +215,15 @@ async def main() -> None:
         logger.info("Running pipeline once...")
         await mongo_init_db()
         try:
+            # This runner can reach an SMTP port, so clear anything the API
+            # queued and couldn't hand off at the time. Never at the expense
+            # of the digests themselves.
+            from src.notifiers.mailer import flush_outbox
+
+            try:
+                await flush_outbox()
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Could not flush queued mail: %s", e)
             result = await NewsPipeline().run_once()
         finally:
             await close_db()

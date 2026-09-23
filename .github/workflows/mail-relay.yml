@@ -3,13 +3,15 @@ name: Mail Relay
 # The API runs on a Render free web service, which blocks outbound SMTP
 # (ports 25, 465 and 587). So it queues password-reset mail in MongoDB and
 # pokes this workflow, which sends it with the same SMTP secrets that deliver
-# the daily digests. The schedule is a safety net for a dispatch that failed.
+# the daily digests.
+#
+# No schedule on purpose: this repo is private, so Actions minutes are
+# metered, and polling every half hour would eat the monthly allowance. If a
+# dispatch fails the message stays queued, and the digest run flushes it.
 
 on:
   repository_dispatch:
     types: [send-mail]
-  schedule:
-    - cron: "*/30 * * * *"
   workflow_dispatch: {}
 
 permissions:
