@@ -22,6 +22,11 @@ class User(Document):
     token_issued_at: datetime = Field(default_factory=utcnow)
     failed_login_attempts: int = 0
     locked_until: Optional[datetime] = None
+    # Hashes only: a leaked users collection must not hand out working links.
+    email_verified: bool = False
+    verify_token_hash: Optional[str] = Field(None, max_length=128)
+    reset_token_hash: Optional[str] = Field(None, max_length=128)
+    reset_token_expires: Optional[datetime] = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 

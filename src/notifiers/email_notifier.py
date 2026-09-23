@@ -13,6 +13,7 @@ import aiosmtplib
 
 from src.config import config
 from src.notifiers.base import BaseNotifier, digest_sections, strip_html
+from src.notifiers.mailer import apply_sender
 from src.retry import async_retry
 
 logger = logging.getLogger(__name__)
@@ -185,7 +186,7 @@ class EmailNotifier(BaseNotifier):
 
         try:
             message = MIMEMultipart("alternative")
-            message["From"] = config.email.from_email or ""
+            apply_sender(message)
             message["To"] = ", ".join(self.to_emails)
             message["Subject"] = digest_data.get("title", "Your Vector Daily briefing")
 

@@ -93,6 +93,28 @@ async def _init_beanie():
     client.close()
 
 
+@pytest.fixture(autouse=True)
+def _never_send_real_mail(monkeypatch):
+    """A developer's .env holds working SMTP credentials, and sign-up now mails
+    a confirmation link — tests must not send anything to example.com."""
+
+    async def no_send(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr("src.notifiers.mailer.send_action_email", no_send)
+    monkeypatch.setattr("src.notifiers.email_notifier.EmailNotifier._send", no_send)
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """The limiter counts per client IP, and every test shares one."""
+    from src.api.rate_limit import reset
+
+    reset()
+    yield
+    reset()
+
+
 @pytest_asyncio.fixture
 async def api_client():
     """An httpx.AsyncClient wired directly to the FastAPI app (no real socket).
@@ -139,6 +161,8 @@ _DB_BACKED_MODULES = (
     os.path.join("tests", "test_brief_mode"),
     os.path.join("tests", "test_api_access"),
     os.path.join("tests", "test_public_signup_isolation"),
+    os.path.join("tests", "test_auth_recovery"),
+    os.path.join("tests", "test_starter_digest"),
 )
 
 

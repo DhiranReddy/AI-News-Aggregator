@@ -35,7 +35,9 @@ sources.yaml ─► main.py ─► Scheduler ─► Pipeline
 - **Freshness filter**: By default, only includes articles with publish dates inside the latest fetch window
 - **Multi-channel delivery**: Email (HTML), Telegram, Discord (embeds), Slack (Block Kit)
 - **Scheduled execution**: Configurable polling interval via APScheduler
-- **Configurable sources**: All sources and interests defined in a YAML file
+- **Configurable sources**: Shared feeds from a YAML file, plus private feeds each account adds for itself
+- **Open sign-up**: Anyone can create an account; email confirmation, password reset and per-IP rate limits are built in
+- **Account deletion**: One click removes the account and everything attached to it
 
 ## Quick Start
 
@@ -90,6 +92,11 @@ SMTP_USER=your_email@gmail.com
 SMTP_PASSWORD=your-app-password
 FROM_EMAIL=your_email@gmail.com
 TO_EMAILS=recipient@example.com
+FROM_NAME=Vector Daily
+REPLY_TO=
+
+# Public URL of the frontend: verification and reset links point here
+APP_BASE_URL=http://localhost:5174
 
 # Optional: Telegram
 TELEGRAM_BOT_TOKEN=your-bot-token
@@ -101,6 +108,26 @@ DISCORD_WEBHOOK_URLS=https://discord.com/api/webhooks/...
 # Optional: Slack
 SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
 ```
+
+#### Sending mail from a domain you own
+
+A personal Gmail account works for a single user, but it caps out around 500
+messages a day and puts your own address on every briefing. For anything
+public, point the SMTP settings at a transactional sender (Resend, Postmark,
+Amazon SES, Mailgun) on a domain you control:
+
+```env
+SMTP_HOST=smtp.resend.com     # or smtp.postmarkapp.com, email-smtp.<region>.amazonaws.com
+SMTP_PORT=587
+SMTP_USER=resend              # provider-specific; usually an API key or SMTP username
+SMTP_PASSWORD=your-api-key
+FROM_EMAIL=briefings@yourdomain.com
+FROM_NAME=Vector Daily
+REPLY_TO=hello@yourdomain.com
+```
+
+Add the provider's SPF and DKIM records to that domain, or verification and
+briefing mail lands in spam.
 
 Edit `sources.yaml` to customize:
 
