@@ -84,17 +84,7 @@ export default function AuthPage() {
               </a>
             </div>
             <div className="hero-proof">
-              <div className="avatars">
-                <span>Y</span>
-                <span>R</span>
-                <span>A</span>
-                <span>+</span>
-              </div>
-              <span>
-                Trusted by curious minds
-                <br />
-                in 42 countries
-              </span>
+              <span>Delivered by email, Telegram, Slack or Discord</span>
             </div>
           </div>
           <div className="hero-art">
@@ -138,7 +128,7 @@ export default function AuthPage() {
             <article>
               <span>03</span>
               <h3>Stay one step ahead</h3>
-              <p>Get a clear brief whenever a real shift in the AI landscape happens.</p>
+              <p>Get a fresh digest from your sources every six hours.</p>
             </article>
           </div>
         </section>
