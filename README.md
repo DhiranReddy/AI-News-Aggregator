@@ -1,43 +1,108 @@
 # Vector Daily
 
-An AI-powered news aggregator that fetches content from RSS feeds, YouTube channels, and websites, summarizes articles using a configurable LLM backend, groups them by your interests, and delivers curated digests via email, Telegram, Discord, and Slack.
+**Collects AI news, removes repeats, and sends each person a digest built around their interests.**
 
-## Architecture
+[Website](https://vector-news.dhiranreddy.cyou) · [Portfolio](https://dhiranreddy.cyou/#work) · [Run it locally](#quick-start)
 
+![Vector Daily home screen with digest mode, followed topics and personalization](docs/images/briefing.png)
+
+| | |
+|---|---|
+| **Sources** | RSS feeds, YouTube channels and web pages |
+| **Delivery** | Email, Telegram, Discord and Slack |
+| **Summaries** | Hugging Face, OpenAI, NVIDIA NIM or Groq, switchable by configuration |
+| **Stack** | FastAPI, MongoDB, React |
+| **Tests** | 215 automated tests, run against a real MongoDB |
+| **Schedule** | The pipeline runs every 6 hours |
+
+## The problem
+
+News aggregation is easy to demonstrate with a single feed and difficult to operate as a dependable pipeline. Sources fail, articles repeat, model output varies, delivery providers reject requests, and users care about different topics.
+
+Vector Daily treats ingestion, enrichment, personalization, evaluation, and delivery as observable stages rather than one long background task.
+
+## System overview
+
+```mermaid
+flowchart LR
+    S[RSS, YouTube, and web sources] --> I[Ingestion adapters]
+    I --> N[Normalization]
+    N --> D[Duplicate detection]
+    D --> E[LLM enrichment]
+    E --> R[Relevance and interest matching]
+    R --> A[(Articles and metadata)]
+    A --> G[Digest generation]
+    G --> C[Channel adapters]
+    C --> T[Telegram]
+    C --> SL[Slack]
+    C --> DC[Discord]
+    C --> M[Email]
+    I --> O[Pipeline telemetry]
+    E --> O
+    G --> O
+    C --> O
 ```
-sources.yaml ─► main.py ─► Scheduler ─► Pipeline
-                                        │
-                        ┌───────────────┼───────────────┐
-                        ▼               ▼               ▼
-                   Fetchers         Summarizer      Aggregator
-                  (RSS/Web)      (HF/OpenAI/NVIDIA/  (Interest-based)
-                                     Groq)
-                        │               │               │
-                        ▼               ▼               ▼
-                   ┌──────────────────────────────────────┐
-                   │             MongoDB (DB)              │
-                   └──────────────────────────────────────┘
-                                        │
-                              ┌─────────┴─────────┐
-                              ▼                    ▼
-                       FastAPI REST API   Notifiers (Email/Telegram/
-                              │              Discord/Slack)
-                              ▼
-                       React frontend
-```
 
-## Features
+## Core capabilities
 
-- **Multi-source fetching**: RSS feeds, YouTube channels (via RSS), and web scraping
-- **AI summarization**: Uses Hugging Face, OpenAI, NVIDIA NIM, or Groq to summarize articles and assign categories
-- **Interest-based aggregation**: Matches articles to your predefined interests via keyword scoring
-- **Deduplication**: Prevents duplicate articles within a configurable time window
-- **Freshness filter**: By default, only includes articles with publish dates inside the latest fetch window
-- **Multi-channel delivery**: Email (HTML), Telegram, Discord (embeds), Slack (Block Kit)
-- **Scheduled execution**: Configurable polling interval via APScheduler
-- **Configurable sources**: Shared feeds from a YAML file, plus private feeds each account adds for itself
-- **Open sign-up**: Anyone can create an account; per-IP rate limits guard registration and login
-- **Account deletion**: One click removes the account and everything attached to it
+- Manage content sources and monitor source health
+- Ingest articles from RSS, YouTube, and web sources
+- Normalize article metadata across source types
+- Summarize and categorize content with LLMs
+- Detect near-duplicate coverage
+- Match articles to user topics and interests
+- Generate personalized digests
+- Deliver through Telegram, Slack, Discord, and email adapters
+- Track pipeline runs, stage outcomes, and notification attempts
+- Expose quality, duplicate, topic, and coverage reports
+
+![Source health screen showing healthy and degraded feeds](docs/images/sources.png)
+
+*Screens show the app running locally with demo data.*
+
+## Engineering decisions
+
+### Pipeline stages are independently observable
+
+Each run has identifiable stages and outcomes. This makes it possible to distinguish a source failure from an enrichment failure or a notification-provider failure.
+
+### Sources and delivery channels use adapters
+
+External providers differ in authentication, payload structure, throttling, and failure behavior. Adapter boundaries prevent provider-specific logic from spreading across the pipeline.
+
+### Ranking can be explained
+
+Duplicates are caught by word overlap between titles, not by a model. Ranking combines interest match, relevance, recency and how far each source is trusted, so it's possible to say why a story appeared.
+
+### Fetching can't reach private networks
+
+Users can add their own sources, so a URL is untrusted input. Requests to local and private addresses are refused, including when a public URL redirects to one.
+
+### Personalization is explicit data
+
+User interests and preferences are stored as first-class entities. Relevance is computed against those preferences rather than being hidden entirely inside an uninspectable prompt.
+
+### Evaluation is part of the application surface
+
+The API exposes reports for quality review, near-duplicate detection, topic coverage, and interest coverage. Evaluation is treated as an ongoing operational concern rather than a one-time notebook exercise.
+
+## Quality checks
+
+The app has built-in reports for near-duplicate stories, topic coverage, digest grouping and how well each user's interests are covered. Summary accuracy against the source articles hasn't been measured yet, so no figure is quoted.
+
+## What I learned
+
+- The difficult part of aggregation is controlling variability across sources and providers.
+- A pipeline needs stage-level telemetry before it needs more automation.
+- LLM evaluation is most useful when connected to concrete product decisions.
+- Personalization should remain inspectable and user-controlled.
+- Delivery needs idempotency and traceable retry behavior to avoid duplicate notifications.
+
+## Status
+
+Vector Daily is an independent portfolio project. Its hosted backend isn't always running, and when it's off, signing in on the website won't work.
+
+---
 
 ## Quick Start
 
