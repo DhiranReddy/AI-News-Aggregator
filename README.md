@@ -1,106 +1,128 @@
-# Vector Daily
+<p align="center">
+  <img src="frontend/public/favicon.svg" width="72" alt="Vector Daily logo">
+</p>
 
-**Collects AI news, removes repeats, and sends each person a digest built around their interests.**
+<h1 align="center">Vector Daily</h1>
 
-[Website](https://vector-news.dhiranreddy.cyou) · [Portfolio](https://dhiranreddy.cyou/#work) · [Run it locally](#quick-start)
+<p align="center">
+  <b>AI news from the sources you choose, with the repeats removed, delivered as one digest built around your interests.</b>
+</p>
 
-![Vector Daily home screen with digest mode, followed topics and personalization](docs/images/briefing.png)
+<p align="center">
+  <a href="https://vector-news.dhiranreddy.cyou"><b>Website</b></a> ·
+  <a href="#quick-start"><b>Run it locally</b></a> ·
+  <a href="#rest-api">REST API</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#project-structure">Project structure</a>
+</p>
 
-| | |
-|---|---|
-| **Sources** | RSS feeds, YouTube channels and web pages |
-| **Delivery** | Email, Telegram, Discord and Slack |
-| **Summaries** | Hugging Face, OpenAI, NVIDIA NIM or Groq, switchable by configuration |
-| **Stack** | FastAPI, MongoDB, React |
-| **Tests** | 215 automated tests, run against a real MongoDB |
-| **Schedule** | The pipeline runs every 6 hours |
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white">
+  <img alt="React" src="https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-215-0a5c36">
+  <img alt="Delivery" src="https://img.shields.io/badge/delivery-Email_·_Telegram_·_Slack_·_Discord-555">
+</p>
 
-## The problem
+<p align="center">
+  <img src="docs/media/briefing.gif" width="900" alt="The Vector Daily home briefing: keyword alerts, trend radar and today's digest">
+  <br><sub>The home briefing, running locally with demo data.</sub>
+</p>
 
-News aggregation is easy to demonstrate with a single feed and difficult to operate as a dependable pipeline. Sources fail, articles repeat, model output varies, delivery providers reject requests, and users care about different topics.
+---
 
-Vector Daily treats ingestion, enrichment, personalization, evaluation, and delivery as observable stages rather than one long background task.
+## What Vector Daily is
 
-## System overview
+News aggregation is easy to demo with one feed and hard to run as a dependable pipeline. Sources fail, stories repeat, model output varies and every reader cares about different topics.
+
+Vector Daily pulls stories from RSS feeds, YouTube channels and web pages, removes near-duplicates, summarises and tags what's left with an LLM, ranks it against each person's interests, and sends a digest by email, Telegram, Slack or Discord. Each stage of a run is recorded, so a failing source, a failed summary and a rejected delivery each show up separately.
+
+> Designed, built and tested by **Dhiran Reddy**.
+
+---
+
+## Product tour
+
+### A daily briefing built around you
+
+The home page shows today's digest, a trend radar of the themes appearing most in the latest stories, and keyword alerts you set yourself.
+
+### Every story in one library
+
+<img src="docs/media/library.gif" width="900" alt="Briefing library with search, filters and match labels">
+
+Search and filter everything collected so far by source or topic. Each story shows how well it matches your interests, and you can save it or ask for more or less like it.
+
+### Know which sources are healthy
+
+<img src="docs/media/sources.gif" width="900" alt="Sources page with coverage snapshot and per-source health">
+
+A coverage snapshot shows how many sources are delivering, how many categories they cover and which feeds produced the most stories. Each source is marked healthy or degraded, with the reason.
+
+### Interests you control
+
+<img src="docs/media/interests.png" width="900" alt="My interests page with topic cards and keywords">
+
+Interests are plain topic cards with keywords. You can pause or remove any of them, and ranking is computed against them rather than hidden inside a prompt.
+
+### See what every run produced
+
+<img src="docs/media/pipeline.png" width="900" alt="Digest engine page with last scan and scan history">
+
+The digest engine shows the last scan, how many articles it processed, how many summaries and digests it produced, and the history of earlier scans. You can start a scan by hand.
+
+### Delivered where you read
+
+<img src="docs/media/notifiers.gif" width="900" alt="Notification channels: Telegram, Slack, Discord and email">
+
+Connect Telegram, Slack, Discord or email, send a test message, and each finished digest arrives there.
+
+*All screens show the app running locally with seeded demo data.*
+
+---
+
+## How it works
 
 ```mermaid
 flowchart LR
-    S[RSS, YouTube, and web sources] --> I[Ingestion adapters]
-    I --> N[Normalization]
-    N --> D[Duplicate detection]
-    D --> E[LLM enrichment]
-    E --> R[Relevance and interest matching]
-    R --> A[(Articles and metadata)]
-    A --> G[Digest generation]
-    G --> C[Channel adapters]
-    C --> T[Telegram]
-    C --> SL[Slack]
-    C --> DC[Discord]
-    C --> M[Email]
-    I --> O[Pipeline telemetry]
-    E --> O
-    G --> O
-    C --> O
+    S[RSS, YouTube and web sources] --> I[Ingestion]
+    I --> D[Duplicate detection]
+    D --> E[LLM summaries and tags]
+    E --> R[Interest matching and ranking]
+    R --> G[Digest]
+    G --> C[Email · Telegram · Slack · Discord]
+    I & E & G & C --> O[(Run history and source health)]
 ```
 
-## Core capabilities
+- **Duplicates are caught without a model,** by word overlap between titles, so it's clear why two stories were merged.
+- **Ranking can be explained.** It combines interest match, relevance, recency and how far each source is trusted.
+- **Fetching can't reach private networks.** Users can add their own sources, so every URL is treated as untrusted. Requests to local and private addresses are refused, including when a public URL redirects to one.
+- **Summaries can come from four providers:** Hugging Face, OpenAI, NVIDIA NIM or Groq, chosen by configuration.
 
-- Manage content sources and monitor source health
-- Ingest articles from RSS, YouTube, and web sources
-- Normalize article metadata across source types
-- Summarize and categorize content with LLMs
-- Detect near-duplicate coverage
-- Match articles to user topics and interests
-- Generate personalized digests
-- Deliver through Telegram, Slack, Discord, and email adapters
-- Track pipeline runs, stage outcomes, and notification attempts
-- Expose quality, duplicate, topic, and coverage reports
+## Tech stack
 
-![Source health screen showing healthy and degraded feeds](docs/images/sources.png)
+| Layer | Technology |
+| --- | --- |
+| **API** | Python 3.11, FastAPI, Beanie ODM |
+| **Data** | MongoDB |
+| **Web** | React, TypeScript, Vite |
+| **AI** | Hugging Face, OpenAI, NVIDIA NIM or Groq, switchable by configuration |
+| **Delivery** | SMTP email, Telegram, Slack and Discord |
+| **Quality** | 215 pytest tests, run against a real MongoDB in CI |
 
-*Screens show the app running locally with demo data.*
+## By the numbers
 
-## Engineering decisions
-
-### Pipeline stages are independently observable
-
-Each run has identifiable stages and outcomes. This makes it possible to distinguish a source failure from an enrichment failure or a notification-provider failure.
-
-### Sources and delivery channels use adapters
-
-External providers differ in authentication, payload structure, throttling, and failure behavior. Adapter boundaries prevent provider-specific logic from spreading across the pipeline.
-
-### Ranking can be explained
-
-Duplicates are caught by word overlap between titles, not by a model. Ranking combines interest match, relevance, recency and how far each source is trusted, so it's possible to say why a story appeared.
-
-### Fetching can't reach private networks
-
-Users can add their own sources, so a URL is untrusted input. Requests to local and private addresses are refused, including when a public URL redirects to one.
-
-### Personalization is explicit data
-
-User interests and preferences are stored as first-class entities. Relevance is computed against those preferences rather than being hidden entirely inside an uninspectable prompt.
-
-### Evaluation is part of the application surface
-
-The API exposes reports for quality review, near-duplicate detection, topic coverage, and interest coverage. Evaluation is treated as an ongoing operational concern rather than a one-time notebook exercise.
-
-## Quality checks
-
-The app has built-in reports for near-duplicate stories, topic coverage, digest grouping and how well each user's interests are covered. Summary accuracy against the source articles hasn't been measured yet, so no figure is quoted.
-
-## What I learned
-
-- The difficult part of aggregation is controlling variability across sources and providers.
-- A pipeline needs stage-level telemetry before it needs more automation.
-- LLM evaluation is most useful when connected to concrete product decisions.
-- Personalization should remain inspectable and user-controlled.
-- Delivery needs idempotency and traceable retry behavior to avoid duplicate notifications.
+| | |
+| --- | --- |
+| API routes | **48** |
+| Application code | **~7k lines** of Python, plus the React app |
+| Test code | **~3k lines**, 215 tests |
+| Pipeline schedule | Every **6 hours** by default |
 
 ## Status
 
-Vector Daily is an independent portfolio project. Its hosted backend isn't always running, and when it's off, signing in on the website won't work.
+Vector Daily is an independent portfolio project. Its hosted backend isn't always running, and when it's off, signing in on the website won't work. Everything above runs locally with the steps below.
 
 ---
 
